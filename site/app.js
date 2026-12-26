@@ -1,7 +1,7 @@
 {
-const SITE = 'Goleor', TAGLINE = 'Abundance Boards', WORD = 'plan';
+const SITE = 'Goleor', MARK = 'logo/', TAGLINE = 'Abundance Boards', WORD = 'plan';
 const $ = (id) => document.getElementById(id);
-const app = $('app'), sky = $('sky'), topBar = $('top'), stage = $('stage'), shelf = $('shelf'), foot = $('foot'), over = $('over'), floats = $('floats'), rain = $('rain'), toastEl = $('toast');
+const app = $('app'), sky = $('sky'), topBar = $('top'), stage = $('stage'), shelf = $('shelf'), foot = $('foot'), over = $('over'), floats = $('floats'), rain = $('rain'), toastEl = $('toast'), megaEl = $('mega');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const { prefs, plans } = Store;
@@ -31,6 +31,7 @@ const tone = (look) => (isDark(look) ? ' dk' : '') + (MINCHO.includes(look) ? ' 
 const art = (look) => isPhoto(look) ? Store.photoUrl(look, () => { drawSky(); }) || art('hills') : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
 const thumb = (look) => isPhoto(look) ? art(look) : 'art/t-' + look + '.jpg';
 const warm = new Set();
+const flat = (look) => isPhoto(look) ? art(look) : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
 function preload(look) { const u = art(look); if (!warm.has(u)) { warm.add(u); const i = new Image(); i.src = u; } }
 
 // ---------- the plan tree ----------
@@ -47,7 +48,10 @@ function samples() {
     ['Work', 'newyork', 'Launch the side project*|Finish by five*|Find a mentor*|Give two talks*|Tidy inbox*|Learn to delegate*|Take every holiday day*|Say thank you*'],
     ['People', 'cafe', 'Call Mum on Sundays*|Dinner with friends*|Date night|Write five letters|Meet the neighbours|Forgive Sam|Family photo|Volunteer']];
   const K = N.map(([t, look, d]) => mk(t, false, look, list(d)));
+  const every = [...PLACES, ...GROUPS[1][1], ...GROUPS[2][1]]; K.forEach((x, i) => x.kids.forEach((y, j) => { if (y) y.look = every[(i * 13 + j * 5 + 3) % every.length]; }));
   K[5].kids[1].look = 'andes';
+  K[1].kids[1].kids = list('Learn 100 kanji*|Book the flights*|Stay in a ryokan|Hike the Nakasendo|Bow politely*|Eat standing up|Rail pass*|Bring back tea'); K[6].kids[0].kids = list('Pick a name*|Buy the domain*|First ten users|Ship on a Friday*|Write the story|Set a price*|Tell five friends*|Celebrate');
+  K[2].kids[2].kids = list('Wetsuit*|Check the tide*|Stand up once|Bring snacks*|||Lahinch*|'); K[7].kids[1].kids = list('Pick a night*|Big pot of stew|Phones in a bowl|Good candles*|||A long playlist*|');
   K[5].kids[1].kids = list('Proper shoes*|One slow mile*|Three runs a week*|Run 3k*|Run 5k|Find a running friend|Sleep well before|Enter the June race');
   K[5].kids[1].kids[4].kids = list('Pick a flat route*|Do it with Aoife|A good playlist*|||||Tea and toast after');
   const small = (t, look, s) => mk(t, false, look, list(s));
@@ -129,27 +133,53 @@ function drawSky(kind, k) {
   if (scene && scene.look === look) return;
   const old = scene, neu = newScene(look); scene = neu;
   const drop = () => old && old.remove();
-  if (!old) { sky.append(neu); }
+  if (!old || kind === 'cut') { sky.append(neu); drop(); }
   else if (kind === 'in') { sky.append(neu); play(neu, [{ clipPath: tileClip(k) }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], drop); }
   else if (kind === 'out') { sky.insertBefore(neu, old); play(old, [{ clipPath: 'inset(0px 0px 0px 0px round 0px)' }, { clipPath: tileClip(k) }], drop); }
   else { sky.append(neu); play(neu, [{ opacity: 0 }, { opacity: 1 }], drop); }
 }
 function chrome() {
-  const st = styleAt(cur.id, cur.path), deep = page === 'board' && cur.path.length > 0, wet = page === 'board' && FALLING.includes(st.look);
+  const st = styleAt(cur.id, cur.path), deep = page === 'board' && (cur.path.length > 0 || !!via), up = deep && (via && via.path === key(cur.path) ? 'All cards' : title(at(cur.id, cur.path.slice(0, -1)))), wet = page === 'board' && FALLING.includes(st.look);
   app.className = (tone(st.look) + ' f-' + st.font + (wide() ? ' wide' : '')).trim();
   topBar.innerHTML = '<button class="ib" data-act="menu" aria-label="Menu"><svg viewBox="0 0 22 22"><path d="M3.5 7h15M3.5 15h15"/></svg></button>'
-    + (page === 'list' ? '<span class="name">My plans</span>' : '<span class="name' + (deep ? ' sm' : '') + '">' + SITE + '<small>' + TAGLINE + '</small></span>')
-    + (deep ? '<button class="bk" data-act="back" aria-label="Back to ' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '"><svg viewBox="0 0 22 22"><path d="M13.5 4 6.5 11l7 7"/></svg><span>' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '</span></button>' : '')
+    + (page === 'list' ? '<span class="name">My plans</span>' : '<span class="name' + (deep ? ' sm' : '') + '"><img src="' + MARK + 'mark-small' + (isDark(st.look) ? '-white' : '') + '.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></span>')
+    + (deep ? '<button class="bk" data-act="back" aria-label="Back to ' + esc(up) + '"><svg viewBox="0 0 22 22"><path d="M13.5 4 6.5 11l7 7"/></svg><span>' + esc(up) + '</span></button>' : '')
     + (page === 'board' ? '<button class="ib dots r" data-act="more" aria-label="Options for this ' + WORD + '"><svg viewBox="0 0 22 22"><circle cx="4.5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/></svg></button>' : '');
-  const [h, l, s] = foot.children; h.className = page === 'board' && !deep && !sheet ? 'cur' : ''; l.className = sheet === 'look' ? 'cur' : ''; s.className = sheet === 'share' ? 'cur' : ''; l.hidden = s.hidden = page === 'list';
+  const [h, z, l, s] = foot.children, home = !sheet && (page === 'mega' ? Mega.whole && Mega.depth === Math.min(prefs.home || 0, Mega.deepest) : page === 'board' && !cur.path.length && !(prefs.home || 0)), last = page === 'mega' && Mega.depth >= Mega.deepest;
+  h.className = home ? 'cur' : ''; l.className = sheet === 'look' || sheet === 'homes' ? 'cur' : ''; s.className = sheet === 'share' ? 'cur' : ''; z.hidden = l.hidden = s.hidden = page === 'list';
+  z.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.500 15.500 5 5M7.500 10.500h6' + (last ? 'M10.500 7.500v6' : '') + '"/></svg>' + (last ? 'Zoom in' : 'Zoom out');
   if (wet && !rain.children.length) rain.innerHTML = Array.from({ length: 34 }, (_, i) => '<i style="left:' + (i * 37.7) % 104 + '%;animation-duration:' + (0.9 + ((i * 7) % 9) / 10) + 's;animation-delay:-' + ((i * 13) % 17) / 10 + 's;opacity:' + (0.25 + ((i * 5) % 7) / 16) + '"></i>').join('');
   rain.hidden = !wet;
 }
 function warmKids() { const me = at(cur.id, cur.path); named(me).forEach((n) => n.look && preload(n.look)); if (cur.path.length) preload(styleAt(cur.id, cur.path.slice(0, -1)).look); }
 
+// ---------- the mega grid ----------
+const key = (p) => p.join('.');
+let via = null; // the card that was opened from the mega grid, so Back goes there again
+Mega.init({ canvas: megaEl, root, calm: () => calm.matches, changed: () => { if (page === 'mega') chrome(); },
+  card: (id, path) => {
+    const n = at(id, path), st = styleAt(id, path), kids = (n && n.kids) || none();
+    return { big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
+      cells: kids.map((k) => k && { t: k.t, f: frac(k), k: full(k) ? 1 : 0 }), only: !kids.some(Boolean), done: path.length > 0 && full(n) };
+  },
+  enter: (id, path, empty) => { const d = Mega.depth; page = 'board'; go(id, path, 'cut'); via = { path: key(path), d }; chrome(); if (empty != null) setTimeout(() => { if (page === 'board' && !ed) edit(empty < 4 ? empty : empty + 1); }, 60); },
+});
+// hold: a pinch is still going on, so the old card stays in place (unseen) until the fingers lift
+function openMega(d, from, hold) {
+  commit(); settle(); closeSheet(); hideHint(); via = null; const id = cur.id, was = lay; lay = null; shelf.hidden = true; stage.hidden = false; page = 'mega'; cur = { id, path: [] };
+  if (was) { if (hold) { was.style.opacity = 0; was.classList.add('gone'); } else was.remove(); }
+  Mega.open(id, d, from, hold); if (!from && !calm.matches) megaEl.animate([{ opacity: 0 }, { opacity: 1 }], 300); drawSky('fade'); chrome(); remember();
+}
+const outward = () => Math.max(1, cur.path.length + (named(at(cur.id, cur.path)).length ? 1 : 0));
+function zoomStep() { if (page === 'mega') { if (!Mega.whole) Mega.level(Mega.depth); else if (Mega.depth < Mega.deepest) Mega.level(Mega.depth + 1); else goHome(true); } else openMega(outward(), cur.path); }
+function goHome(card) { if (prefs.home && !card) { if (page === 'mega') Mega.level(prefs.home); else openMega(prefs.home, page === 'board' ? cur.path : null); } else if (page === 'mega') Mega.enter(Mega.hit_([])); else if (page === 'list') go(cur.id, []); else if (cur.path.length) go(cur.id, [], 'out'); else closeSheet(); }
+const HOMES = [[0, '1 card'], [1, '9 cards'], [2, '81 cards'], [6, 'All']];
+const homes = () => '<p class="lab" id="hl">Home shows</p><div class="seg" role="group" aria-labelledby="hl">' + HOMES.map(([d, t]) => '<button data-act="sethome" data-v="' + d + '" class="' + ((prefs.home || 0) === d ? 'cur' : '') + '" aria-pressed="' + ((prefs.home || 0) === d) + '">' + t + '</button>').join('') + '</div>';
+function setHome(v) { prefs.home = +v; Store.persist(); closeSheet(); if (page === 'list') { page = 'board'; go(cur.id, []); } goHome(); }
+
 // ---------- moving around ----------
 function go(id, path, kind) {
-  commit(); settle(); closeSheet(); if (kind) hideHint();
+  commit(); settle(); closeSheet(); if (kind) hideHint(); via = null; if (Mega.on) Mega.close(); stage.querySelectorAll('.gone').forEach((x) => x.remove());
   const old = lay, from = cur, wasList = page === 'list'; cur = { id, path }; page = 'board'; shelf.hidden = true; stage.hidden = false;
   const neu = makeLayer(cur); lay = neu; const w = stage.clientWidth, h = stage.clientHeight, T = (x, y, k) => 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')', still = T(0, 0, 1);
   const k = kind === 'in' ? path[path.length - 1] : kind === 'out' ? from.path[path.length] : 0, [c, r] = spot(k), tile = T(c * w / 3, r * h / 3, 1 / 3), near = T(-c * w, -r * h, 3);
@@ -161,13 +191,41 @@ function go(id, path, kind) {
   else { bye(); if (old || wasList) play(neu, [{ opacity: 0 }, { opacity: 1 }], null, 300); }
   drawSky(kind || 'fade', k); chrome(); remember(); warmKids();
 }
-const back = () => { if (page === 'list') { page = 'board'; go(cur.id, cur.path); } else if (cur.path.length) go(cur.id, cur.path.slice(0, -1), 'out'); };
-function home() { if (page === 'list') go(cur.id, []); else if (cur.path.length) go(cur.id, [], 'out'); else closeSheet(); }
+const back = () => { if (page === 'mega') { if (!Mega.whole) Mega.level(Mega.depth); return; } if (page === 'board' && via && via.path === key(cur.path)) { openMega(via.d, cur.path); return; } if (page === 'list') { page = 'board'; go(cur.id, cur.path); } else if (cur.path.length) go(cur.id, cur.path.slice(0, -1), 'out'); };
+const home = () => goHome();
 function hop(d) {
   if (!cur.path.length) return; const up = cur.path.slice(0, -1), k = cur.path[cur.path.length - 1], par = at(cur.id, up);
   for (let q = 1; q < 8; q++) { const j = (k + d * q + 16) % 8; if (par.kids[j]) { go(cur.id, [...up, j], d > 0 ? 'next' : 'prev'); return; } }
 }
 function hideHint() { const h = stage.querySelector('.hint'); if (h) h.remove(); if (!prefs.seen) { prefs.seen = true; } }
+
+// ---------- keeping what you type above the phone's keyboard ----------
+const touch = matchMedia('(pointer:coarse)'); let lifted = null, tall = 0, low = 0, dropTimer = 0;
+const seen = () => Math.min(innerHeight, window.visualViewport ? visualViewport.height + visualViewport.offsetTop : innerHeight);
+// el is what has to stay in sight; box is what moves to make that happen
+function lift(el, box) {
+  clearTimeout(dropTimer); if (!lifted) { tall = innerHeight; low = 0; app.style.height = tall + 'px'; app.style.bottom = 'auto'; } if (lifted && lifted.box !== box) lifted.box.style.transform = '';
+  lifted = { el, box }; place();
+}
+function place() {
+  if (!lifted) return; const now = seen(), up = tall - now > 90; if (up) low = tall - now;
+  // Some frames never say how big the keyboard is. On a touch screen, assume it takes a little over half.
+  const line = up ? now : touch.matches && !low ? tall * 0.46 : tall, { style } = lifted.box, was = style.transform;
+  style.transition = 'none'; style.transform = ''; const r = lifted.el.getBoundingClientRect(); style.transform = was; lifted.box.getBoundingClientRect(); style.transition = ''; // where it sits when nothing is moved
+  const by = Math.max(0, Math.min(r.bottom + 10 - line, r.top - 52)); lifted.box.style.transform = by ? 'translateY(' + -by + 'px)' : '';
+}
+function drop(now) {
+  clearTimeout(dropTimer); const f = () => { if (!lifted) return; lifted.box.style.transform = ''; lifted = null; app.style.height = app.style.bottom = ''; if (scrollY || scrollX) scrollTo(0, 0); };
+  if (now) f(); else dropTimer = setTimeout(f, 60); // moving straight on to the next square must not bounce
+}
+function keyboard() {
+  if (!lifted) return; const gone = low && tall - seen() < 60;
+  if (gone) { low = 0; const a = document.activeElement; if (a && a.matches('input,textarea')) a.blur(); drop(true); if (lay) fill(lay); } else place();
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', keyboard); visualViewport.addEventListener('scroll', keyboard); }
+addEventListener('resize', keyboard);
+over.addEventListener('focusin', (e) => { const f = e.target.closest('.fld'); if (f) lift(f, f.closest('.sheet')); });
+over.addEventListener('focusout', (e) => { if (e.target.closest('.fld')) drop(); });
 
 // ---------- writing ----------
 function wrapped(text, w, fam, size) { mc.font = '700 ' + size + ' "' + fam + '"'; return wrap(text.split(' '), w).length; }
@@ -179,13 +237,13 @@ function edit(i, auto) {
   ed = { i, cell: c, a, where: cur, skip: auto ? tip : '' }; c.classList.add('on'); c.append(a);
   const st = styleAt(cur.id, cur.path), fam = face(st.font, st.look), w = c.clientWidth - 16, h = c.clientHeight;
   const size = () => { a.value = a.value.replace(/\n/g, ' '); a.style.fontSize = Math.max(16, fit(a.value || a.placeholder || 'Aa', w, h - 20, baseSize(w + 16, h, fam, i === 4), fam, i === 4)) + 'px'; a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; if (!a.value && a.placeholder) a.style.height = Math.min(h - 8, parseFloat(a.style.fontSize) * 1.2 * wrapped(a.placeholder, w, fam, a.style.fontSize) + 4) + 'px'; };
-  a.oninput = size; size(); a.focus({ preventScroll: true }); a.setSelectionRange(tip ? 0 : a.value.length, a.value.length);
+  a.oninput = size; size(); lift(c, stage); a.focus({ preventScroll: true }); a.setSelectionRange(tip ? 0 : a.value.length, a.value.length);
   a.onblur = () => commit();
   a.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); const t = a.value.trim(); ed.skip = ''; commit(); if (t) nextEmpty(i); } else if (e.key === 'Escape') { e.stopPropagation(); a.value = n ? n.t : ''; commit(); } };
 }
 function commit() {
   if (!ed) return; const { i, cell, a, where, skip } = ed; ed = null;
-  const t = skip && a.value.trim() === skip ? '' : a.value.trim(), p = i === 4 ? where.path : [...where.path, kid(i)], n = at(where.id, p); a.onblur = null; a.remove(); cell.classList.remove('on');
+  const t = skip && a.value.trim() === skip ? '' : a.value.trim(), p = i === 4 ? where.path : [...where.path, kid(i)], n = at(where.id, p); a.onblur = null; a.remove(); cell.classList.remove('on'); drop();
   if (root(where.id)) {
     if (t && !n) { put(where.id, p, mk(t)); Store.touch(where.id); }
     else if (n && t && t !== n.t) { n.t = t; Store.touch(where.id); }
@@ -212,22 +270,62 @@ function puffs(i, big) {
   });
 }
 
+// ---------- pinch, scroll and drag ----------
+const pts = new Map(); let pinch = null, drag = null, lastPinch = 0;
+const mid = () => { const [a, b] = [...pts.values()], r = stage.getBoundingClientRect(); return { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top, d: Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('textarea')) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2) { clearTimeout(hold); sx = null; drag = null; if (ed) commit(); pinch = { ...mid(), d0: mid().d, held: page === 'mega' }; lastPinch = Date.now(); }
+  else if (pts.size === 1 && page === 'mega') drag = { x: e.clientX, y: e.clientY, far: false };
+});
+addEventListener('pointermove', (e) => {
+  const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pinch && pts.size >= 2) {
+    const m = mid(); lastPinch = Date.now();
+    if (!pinch.held) { // still on a card: closing the fingers steps back into the mega grid, opening them goes into a square
+      const r = m.d / pinch.d0; if (sheet) return;
+      if (r < 0.93) { openMega(outward(), cur.path, true); pinch.held = true; }
+      else if (r > 1.25 && !pinch.done) { pinch.done = true; const i = Math.floor(pinch.y / (stage.clientHeight / 3)) * 3 + Math.floor(pinch.x / (stage.clientWidth / 3)); if (i >= 0 && i < 9 && i !== 4 && at(cur.id, pathOf(i))) go(cur.id, pathOf(i), 'in'); }
+    } else { Mega.pan(m.x - pinch.x, m.y - pinch.y); Mega.zoom(m.x, m.y, m.d / pinch.d); }
+    Object.assign(pinch, m);
+  } else if (drag && page === 'mega') { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.far = true; if (drag.far) Mega.pan(dx, dy); }
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => {
+  if (!pts.delete(e.pointerId)) return;
+  if (pinch && pts.size < 2) { const m = page === 'mega'; pinch = null; lastPinch = Date.now(); drag = null; if (m) Mega.rest(); }
+  if (!pts.size) { if (drag && drag.far) { lastPinch = Date.now(); if (page === 'mega') Mega.rest(); } drag = null; stage.querySelectorAll('.gone').forEach((x) => x.remove()); }
+});
+let wheelRest = 0, wheelSum = 0, wheelAt = 0;
+stage.addEventListener('wheel', (e) => {
+  if (sheet || ed) return; e.preventDefault(); const r = stage.getBoundingClientRect(), now = Date.now(); if (now - wheelAt > 300) wheelSum = 0; wheelAt = now;
+  const d = clampWheel(e.deltaY * (e.deltaMode === 1 ? 18 : 1) * (e.ctrlKey ? 4 : 1));
+  if (page === 'mega') { if (now < wheelRest) return; const inside = Mega.zoom(e.clientX - r.left, e.clientY - r.top, Math.exp(-d / 420)); if (inside) wheelRest = now + 900; clearTimeout(restTimer); restTimer = setTimeout(() => { if (page === 'mega') Mega.rest(); }, 220); return; }
+  if (now < wheelRest) return; wheelSum += d; if (wheelSum > 110) { wheelRest = now + 700; wheelSum = 0; openMega(outward(), cur.path); }
+}, { passive: false });
+let restTimer = 0; const clampWheel = (x) => Math.max(-160, Math.min(160, x));
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => { // Safari's own trackpad pinch
+  e.preventDefault(); if (touch.matches || sheet) return; if (t === 'gesturestart') { gs = 1; return; } if (t === 'gestureend') { if (page === 'mega') Mega.rest(); return; }
+  if (page === 'mega') { const r = stage.getBoundingClientRect(); Mega.zoom(e.clientX - r.left, e.clientY - r.top, e.scale / gs); gs = e.scale; } else if (e.scale < 0.9) { gs = e.scale; openMega(outward(), cur.path, true); }
+}, { passive: false });
+let gs = 1;
+megaEl.addEventListener('click', (e) => { if (Date.now() - lastPinch < 350 || Mega.moving) return; if (sheet) { closeSheet(); return; } const r = stage.getBoundingClientRect(), x = Mega.hit(e.clientX - r.left, e.clientY - r.top); if (x) Mega.enter(x); });
+
 // ---------- touch, hold, swipe ----------
 let sx = null, sy = 0, hold = 0;
 const cellOf = (e) => { const c = e.target.closest('.cell'); return c && lay && lay.contains(c) ? +c.dataset.i : -1; };
 stage.addEventListener('pointerdown', (e) => {
-  if (e.button) return; sx = e.clientX; sy = e.clientY; swiped = false; clearTimeout(hold); const i = cellOf(e);
+  if (e.button || pts.size > 1 || page !== 'board') return; sx = e.clientX; sy = e.clientY; swiped = false; clearTimeout(hold); const i = cellOf(e);
   if (i >= 0 && e.target.closest('.hit') && at(cur.id, pathOf(i))) hold = setTimeout(() => { held = Date.now(); if (navigator.vibrate) navigator.vibrate(12); options(cur.id, pathOf(i), i); }, 480);
 });
 stage.addEventListener('pointermove', (e) => {
-  if (sx == null) return; const x = e.clientX - sx, y = Math.abs(e.clientY - sy); if (Math.hypot(x, y) > 10) clearTimeout(hold);
+  if (sx == null || pts.size > 1) return; const x = e.clientX - sx, y = Math.abs(e.clientY - sy); if (Math.hypot(x, y) > 10) clearTimeout(hold);
   if (Math.abs(x) > 56 && y < 70 && !ed && cur.path.length) { sx = null; swiped = true; hop(x < 0 ? 1 : -1); }
 });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { clearTimeout(hold); sx = null; if (swiped) setTimeout(() => { swiped = false; }, 90); });
 stage.addEventListener('contextmenu', (e) => { const i = cellOf(e); if (e.target.closest('textarea')) return; e.preventDefault(); if (i >= 0 && at(cur.id, pathOf(i)) && sheet !== 'opts') options(cur.id, pathOf(i), i); });
 stage.addEventListener('mousedown', (e) => { if (ed && !e.target.closest('textarea')) e.preventDefault(); });
 stage.addEventListener('click', (e) => {
-  if (swiped || Date.now() - held < 700) return; const i = cellOf(e); if (i < 0 || e.target.closest('textarea')) return;
+  if (swiped || page !== 'board' || Date.now() - held < 700 || Date.now() - lastPinch < 350) return; const i = cellOf(e); if (i < 0 || e.target.closest('textarea')) return;
   if (e.target.closest('.tk')) { commit(); tick(i); return; }
   if (sheet) { closeSheet(); return; }
   const n = at(cur.id, pathOf(i)); if (ed && ed.i !== i && !n) { edit(i); return; } if (i === 4 || !n) edit(i); else go(cur.id, pathOf(i), 'in');
@@ -235,22 +333,23 @@ stage.addEventListener('click', (e) => {
 addEventListener('keydown', (e) => {
   if (e.target.closest('input,textarea')) { if (e.key === 'Escape' && !ed) closeSheet(); return; }
   if (e.key === 'Escape') { if (sheet) closeSheet(); else back(); }
+  else if (!sheet && page !== 'list' && e.key === '-') { if (page === 'board' || Mega.depth < Mega.deepest) zoomStep(); } else if (!sheet && page === 'mega' && (e.key === '+' || e.key === '=')) { if (Mega.depth > 1) Mega.level(Mega.depth - 1); else goHome(true); }
   else if (!sheet && page === 'board' && e.key === 'ArrowRight') hop(1); else if (!sheet && page === 'board' && e.key === 'ArrowLeft') hop(-1);
 });
 
 // ---------- sheets ----------
 let tg = null, hide = false;
-function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = true; Store.persist(); } sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
+function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = 2; Store.persist(); } sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
-  show('menu', '<nav class="drawer"><p class="dn">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="intro">How it works</button>'
+  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
     + '<div class="dend"><p>' + (Store.status === 'account' ? 'Saved privately to your Claude account, so your plans follow you between your phone and computer.' : 'Saved in this browser only.') + '</p><p>Google sign-in will go here in the real site.</p><claude-share></claude-share><button class="lnk" data-act="reset">Start the demo again</button></div></nav>');
 }
 let film = null;
 function intro() {
   closeSheet(); hideHint();
-  show('intro', '<section class="film" role="dialog" aria-label="How ' + SITE + ' works"><canvas id="film" role="img" aria-label="One word in the middle, eight around it, and each of those opening into a card of its own"></canvas><p id="cap" aria-live="polite"></p><button class="bt quiet" id="begin" data-act="begin">Start your card</button><button class="ib shut" data-act="close" aria-label="Close"><svg viewBox="0 0 22 22"><path d="m5.500 5.500 11 11m0-11-11 11"/></svg></button></section>');
-  film = Intro.start({ canvas: $('film'), year: YEAR, scenes: Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, { c: v[1], k: v[2], d: has(k, 'd') }])), order: [...PLACES, ...GROUPS[1][1], ...GROUPS[2][1]], big: 'art/hills' + (wide() ? 'w' : '') + '.jpg', small: thumb, still: calm.matches,
+  show('intro', '<section class="film" role="dialog" aria-label="How ' + SITE + ' works"><canvas id="film" role="img" aria-label="Cards for a year, a week, the groceries and the gym, opening into each other and then all seen at once"></canvas><p id="cap" aria-live="polite"></p><button class="bt quiet" id="begin" data-act="begin">Start your plans</button><button class="ib shut" data-act="close" aria-label="Close"><svg viewBox="0 0 22 22"><path d="m5.500 5.500 11 11m0-11-11 11"/></svg></button></section>');
+  film = Intro.start({ canvas: $('film'), year: YEAR, site: SITE, name: TAGLINE, mark: MARK + 'mark.svg', scenes: Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, { c: v[1], k: v[2], d: has(k, 'd') }])), order: [...PLACES, ...GROUPS[1][1], ...GROUPS[2][1]], big: flat, small: thumb, still: calm.matches,
     onCaption: (t) => { $('cap').textContent = t; }, onEnd: () => { $('begin').className = 'bt go'; } });
 }
 function options(id, path, i) {
@@ -278,6 +377,7 @@ function removeIt() {
   }
 }
 function lookSheet() {
+  if (page === 'mega') { show('homes', '<section class="sheet"><div class="hd0"><button class="lnk" data-act="close">Done</button></div>' + homes() + '</section>', false); return; }
   tg = { id: cur.id, path: cur.path }; const n = at(cur.id, cur.path), st = styleAt(cur.id, cur.path), ph = isPhoto(st.look), keep = over.querySelector('.lks'), x = keep ? keep.scrollLeft : null;
   const own = cur.path.length && n && (n.look || n.font), mine = tg;
   const tile = (k) => '<button class="lk' + (st.look === k ? ' cur' : '') + '" data-act="scene" data-v="' + k + '" aria-pressed="' + (st.look === k) + '"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + SCENES[k][0] + '</button>';
@@ -302,32 +402,17 @@ async function usePhoto(file) {
 // ---------- share ----------
 const line = () => SITE + ' - ' + (prefs.who.trim() || TAGLINE) + '. Create your own ' + WORD + '.';
 function shareSheet() {
-  show('share', '<section class="sheet shr"><canvas id="card" width="1080" height="1620" role="img" aria-label="Picture of this ' + WORD + '"></canvas><div class="sinfo"><p class="line" id="line"></p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row"><button class="bt" data-act="copy">Copy the text</button><button class="bt go" data-act="save">Save picture</button></div></section>');
+  show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row"><button class="bt" data-act="copy">Copy the text</button><button class="bt go" data-act="save">Save picture</button></div></section>');
   $('line').textContent = line(); $('who').oninput = (e) => { prefs.who = e.target.value; Store.persist(); $('line').textContent = line(); drawCard(); }; drawCard();
 }
-const loadImg = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
 let cardRun = 0;
 async function drawCard() {
-  const cv = $('card'), run = ++cardRun; if (!cv) return; const st = styleAt(cur.id, cur.path), me = at(cur.id, cur.path), ks = (me && me.kids) || none(), fam = face(st.font, st.look), dk = isDark(st.look), lo = floor(st.look);
-  const [img] = await Promise.all([loadImg(isPhoto(st.look) ? art(st.look) : 'art/' + st.look + '.jpg'), document.fonts.load('500 40px "' + fam + '"'), document.fonts.load('700 40px "' + fam + '"')]).catch(() => [null]);
-  if (run !== cardRun || !$('card')) return;
-  const g = cv.getContext('2d'), W = 1080, H = 1620, m = 40, bh = 1430, bw = W - 2 * m, rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); }, C = dk ? '9,21,37' : '251,248,239', ink = dk ? '#fdf4de' : '#1d2f27';
-  g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, W, H); g.save(); rr(m, m, bw, bh, 20); g.clip(); g.fillStyle = '#a6bb92'; g.fillRect(m, m, bw, bh);
-  if (img) { const k = Math.max(bw / img.width, bh / img.height), iw = img.width * k, ih = img.height * k; g.drawImage(img, m + (bw - iw) / 2, m + (bh - ih) * 0.6, iw, ih); }
-  const gap = 8, cw = (bw - 4 * gap) / 3, ch = (bh - 4 * gap) / 3; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (let i = 0; i < 9; i++) {
-    const mid = i === 4, n = mid ? me : ks[kid(i)], x = m + gap + (i % 3) * (cw + gap), y = m + gap + Math.floor(i / 3) * (ch + gap), veil = mid ? 0.86 : (dk ? 0.66 : 0.74) * (n ? lo + (1 - lo) * (1 - frac(n)) : 0.5);
-    g.save(); rr(x, y, cw, ch, 10); g.clip(); g.fillStyle = mid ? centre(st.look) : 'rgba(' + C + ',' + veil + ')'; g.fillRect(x, y, cw, ch);
-    const t = n && !hide ? n.t : '';
-    if (t) {
-      if (!mid) { g.save(); g.translate(x + cw / 2, y + ch / 2); g.scale(cw * 0.62, ch * 0.4); const o = g.createRadialGradient(0, 0, 0, 0, 0, 1); o.addColorStop(0, 'rgba(' + C + ',.9)'); o.addColorStop(0.42, 'rgba(' + C + ',.74)'); o.addColorStop(1, 'rgba(' + C + ',0)'); g.fillStyle = o; g.fillRect(-1, -1, 2, 2); g.restore(); }
-      const s = fit(t, cw - 44, ch - 150, (mid ? 58 : 52) * (fam === 'Caveat' ? 1.28 : fam === 'Shippori Mincho' ? 0.88 : 1), fam, mid), lh = s * (fam === 'Shippori Mincho' ? 1.3 : 1.14); mc.font = g.font = (mid ? 700 : fam === 'Caveat' ? 600 : 500) + ' ' + s + 'px "' + fam + '"';
-      const ls = wrap(t.split(/\s+/), cw - 44); g.fillStyle = mid ? '#fff8ea' : ink; ls.forEach((l, q) => g.fillText(l, x + cw / 2, y + ch / 2 + (q - (ls.length - 1) / 2) * lh));
-    }
-    if (!mid && full(n)) { g.beginPath(); g.arc(x + cw - 42, y + 42, 23, 0, 7); g.fillStyle = '#2f8a4e'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 5.5; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x + cw - 52, y + 43); g.lineTo(x + cw - 45, y + 50); g.lineTo(x + cw - 32, y + 34); g.stroke(); }
-    g.restore();
-  }
-  g.restore(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, m + bh + (H - m - bh) / 2);
+  const cv = $('card'), run = ++cardRun; if (!cv) return; const m = 40, foot_ = 110, W = cv.width, H = Math.round((W - 2 * m) * Math.max(0.45, Math.min(1.9, stage.clientHeight / stage.clientWidth))) + m + foot_, g = cv.getContext('2d'), bw = W - 2 * m, bh = H - m - foot_, many = page === 'mega', st = styleAt(cur.id, cur.path), one = many ? null : Mega.card(cur.id, cur.path);
+  await Promise.all([...(many ? Mega.pictures(bw / stage.clientWidth) : [one.big]).map(Cards.ready), ...['500 40px "Alegreya"', '700 40px "Alegreya"', '500 40px "' + face(st.font, st.look) + '"', '700 40px "' + face(st.font, st.look) + '"'].map((f) => document.fonts.load(f))]).catch(() => {});
+  if (run !== cardRun || !$('card')) return; if (cv.height !== H) cv.height = H; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.roundRect(m, m, bw, bh, 20); g.clip(); g.fillStyle = '#dfe5d6'; g.fillRect(m, m, bw, bh); g.translate(m, m);
+  if (many) Mega.picture(g, bw, bh, { hide }); else Cards.draw(g, { ...one, only: false, done: false, lo: floor(st.look), soft: true, hide, x: 0, y: 0, w: bw, h: bh });
+  g.restore(); g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, H - foot_ / 2);
 }
 async function savePicture() {
   const cv = $('card'); if (!cv) return; const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
@@ -345,7 +430,7 @@ function drawList() {
   shelf.innerHTML = Store.live().map((p) => { const t = esc(title(p.root)); return '<div><button class="thb" data-act="open" data-v="' + p.id + '" aria-label="Open ' + t + '">' + mini(p.id) + '</button><div class="cap"><span>' + t + '</span><button class="ib dots" data-act="opt" data-v="' + p.id + '" aria-label="Options for ' + t + '"><svg viewBox="0 0 22 22"><circle cx="4.5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/></svg></button></div></div>'; }).join('')
     + '<div><button class="thb" data-act="new"><span class="pic new"><b>+</b>New ' + WORD + '</span></button></div>';
 }
-function openList() { commit(); settle(); closeSheet(); page = 'list'; cur = { id: cur.id, path: [] }; if (lay) { lay.remove(); lay = null; } stage.hidden = true; shelf.hidden = false; drawSky('fade'); chrome(); drawList(); }
+function openList() { commit(); settle(); closeSheet(); via = null; if (Mega.on) Mega.close(); page = 'list'; cur = { id: cur.id, path: [] }; if (lay) { lay.remove(); lay = null; } stage.hidden = true; shelf.hidden = false; drawSky('fade'); chrome(); drawList(); }
 function newPlan() {
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank) { go(blank.id, []); edit(4); return; }
   const used = Store.live().map((p) => p.root.look), look = PLACES.find((l) => !used.includes(l)) || PLACES[Store.live().length % PLACES.length];
@@ -359,7 +444,7 @@ function say(text, undo) { clearTimeout(tt); toastEl.innerHTML = '<span></span>'
 
 const ACT = {
   menu, back, home, more: () => options(cur.id, cur.path), look: () => (sheet === 'look' ? closeSheet() : lookSheet()), share: () => (sheet === 'share' ? closeSheet() : shareSheet()),
-  close: () => { if (Date.now() - held > 700) closeSheet(); }, new: newPlan, list: openList, intro, begin: newPlan, group: (v) => { const s = over.querySelector('.lks'); s.scrollTo({ left: s.querySelector('[data-v="' + v + '"]').offsetLeft - 18, behavior: calm.matches ? 'auto' : 'smooth' }); },
+  close: () => { if (Date.now() - held > 700) closeSheet(); }, new: newPlan, list: openList, intro, zoom: zoomStep, sethome: setHome, begin: newPlan, group: (v) => { const s = over.querySelector('.lks'); s.scrollTo({ left: s.querySelector('[data-v="' + v + '"]').offsetLeft - 18, behavior: calm.matches ? 'auto' : 'smooth' }); },
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
   scene: (v) => setLook({ look: v }), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
@@ -371,25 +456,27 @@ app.addEventListener('click', (e) => { const b = e.target.closest('[data-act]');
 
 // ---------- start ----------
 function start(fresh) {
+  if (prefs.home && !(prefs.cur && prefs.cur.path.length)) { cur = { id: prefs.cur && root(prefs.cur.id) ? prefs.cur.id : Store.live()[0].id, path: [] }; openMega(prefs.home); if (prefs.intro !== 2) intro(); return; }
   let c = prefs.cur; if (!c || !root(c.id) || !at(c.id, c.path)) c = { id: Store.live()[0].id, path: [] };
   go(c.id, c.path); if (fresh && !prefs.seen) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Tap a square to open it. Hold it to change it.'; stage.append(p); }
-  if (!prefs.intro) intro();
+  if (prefs.intro !== 2) intro();
 }
 Store.on((changed) => {
   if (!changed) return; if (!Store.live().length) Store.add(mk('', false, 'hills', none()));
   const film_ = sheet === 'intro';
   if (page === 'list') { if (!root(cur.id)) cur = { id: Store.live()[0].id, path: [] }; drawList(); return; }
   if (!root(cur.id) || !at(cur.id, cur.path)) { ed = null; go(Store.live()[0].id, []); if (film_) intro(); return; }
+  if (page === 'mega') { Mega.refresh(); drawSky(); if (!sheet) chrome(); return; }
   if (!ed) { fill(lay); drawSky(); if (scene.look !== styleAt(cur.id, cur.path).look) drawSky('fade'); if (!sheet) chrome(); }
 });
 let rs = 0;
-addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (ed) return; settle(); if (lay) fill(lay); if (scene) paint(scene, scene.look); if (!sheet) chrome(); if (page === 'list') drawList(); }, 120); });
+addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (ed || lifted) return; settle(); if (page === 'mega') Mega.refresh(); if (lay) fill(lay); if (scene) paint(scene, scene.look); if (!sheet) chrome(); if (page === 'list') drawList(); }, 120); });
 addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => { if (document.hidden) commit(); });
 
 const known = Store.load() && ![...plans.values()].every((p) => p.at === 0); // samples nobody has touched are replaced by the newest ones
 if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made: i + 1, at: 0, root: r }))); }
 start(!known);
-if (document.fonts) document.fonts.ready.then(() => { fits.clear(); if (lay && !ed) fill(lay); });
-if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fits.clear(); if (lay && !ed) fill(lay); });
+if (document.fonts) document.fonts.ready.then(() => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
 Store.connect().catch(() => {});
 }
