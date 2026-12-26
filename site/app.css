@@ -104,3 +104,4 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .pick{position:relative;cursor:pointer}.pick input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .bt:disabled{opacity:.55;cursor:default}
 .nudge [data-act="menu"]{position:relative}.nudge [data-act="menu"]::after{content:"";position:absolute;right:7px;top:8px;width:9px;height:9px;border-radius:50%;background:#c8842a;border:1.5px solid #fff}
+.mark{width:30px;height:30px;vertical-align:-7px;margin-right:7px}.sm .mark{width:26px;height:26px;margin-right:5px}@media(max-width:350px){.name small{display:none}}

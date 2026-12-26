@@ -138,7 +138,7 @@ function chrome() {
   const st = styleAt(cur.id, cur.path), deep = page === 'board' && cur.path.length > 0, wet = page === 'board' && FALLING.includes(st.look);
   app.className = (tone(st.look) + ' f-' + st.font + (wide() ? ' wide' : '')).trim();
   topBar.innerHTML = '<button class="ib" data-act="menu" aria-label="Menu"><svg viewBox="0 0 22 22"><path d="M3.5 7h15M3.5 15h15"/></svg></button>'
-    + (page === 'list' ? '<span class="name">My plans</span>' : '<span class="name' + (deep ? ' sm' : '') + '">' + SITE + '<small>' + TAGLINE + '</small></span>')
+    + (page === 'list' ? '<span class="name">My plans</span>' : '<span class="name' + (deep ? ' sm' : '') + '"><img class="mark" src="icons/mark-small' + (isDark(st.look) ? '-white' : '') + '.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></span>')
     + (deep ? '<button class="bk" data-act="back" aria-label="Back to ' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '"><svg viewBox="0 0 22 22"><path d="M13.5 4 6.5 11l7 7"/></svg><span>' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '</span></button>' : '')
     + (page === 'board' ? '<button class="ib dots r" data-act="more" aria-label="Options for this ' + WORD + '"><svg viewBox="0 0 22 22"><circle cx="4.5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/></svg></button>' : '');
   const [h, l, s] = foot.children; h.className = page === 'board' && !deep && !sheet ? 'cur' : ''; l.className = sheet === 'look' ? 'cur' : ''; s.className = sheet === 'share' ? 'cur' : ''; l.hidden = s.hidden = page === 'list';
