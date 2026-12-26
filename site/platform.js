@@ -33,7 +33,7 @@ const Site = (() => {
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
   const asFile = (b) => new File([b], 'my-plan.jpg', { type: 'image/jpeg' });
   const canShare = (() => { try { return !!navigator.canShare && matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [asFile(new Blob(['x']))] }); } catch (e) { return false; } })();
-  const share = (blob, text) => navigator.share({ files: [asFile(blob)], text: text + ' ' + location.origin });
+  const share = (blob, text) => navigator.share({ files: [asFile(blob)], text: text + ' ' + new URL('./', location.href).href.split('?')[0] });
 
   // ---------- the lower part of the menu ----------
   const SAID = { busy: 'Copying to your Google account…', on: 'A copy is in your Google account', tap: 'Google needs a tap to carry on copying', offline: 'You are offline. Changes will be copied later', later: 'Google is not answering. It will try again', full: 'Your Google storage is full, so new changes are only on this device' };

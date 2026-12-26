@@ -16,7 +16,11 @@ It is a plain website with no server, no database, no accounts and no build step
 
 ## Put it online
 
-Any host for plain files works. Point it at the `site` folder and leave the build command empty. `site/_headers` adds security headers on hosts that read that file, such as Cloudflare Pages and Netlify. The site must be served over https for offline use, sharing and Google sign-in to work.
+Every push to `main` publishes `site/` to GitHub Pages (`.github/workflows/pages.yml`). In the repository's Settings, under Pages, the source must be **GitHub Actions**.
+
+Plans are saved per web address. When the site moves to its own domain, plans made at the old address do not move by themselves: save a backup there first and open it at the new one, or use the Google copy.
+
+Any other host for plain files works too. Point it at the `site` folder and leave the build command empty. `site/_headers` adds security headers on hosts that read that file, such as Cloudflare Pages and Netlify. The site must be served over https for offline use, sharing and Google sign-in to work.
 
 Do not set a `Cross-Origin-Opener-Policy: same-origin` header, because it breaks Google's sign-in window.
 

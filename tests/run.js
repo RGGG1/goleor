@@ -29,7 +29,7 @@ function fakeDrive() {
 const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>setTimeout(()=>c.callback({access_token:window.badToken?'bad':'good',expires_in:3600}),50)}),hasGrantedAllScopes:()=>true,revoke:(t,f)=>f({successful:true})}}}";
 
 (async () => {
-  const server = await serve(0), base = 'http://localhost:' + server.address().port + '/', b = await chromium.launch(), errors = [], outside = [];
+  const server = await serve(0), base = 'http://localhost:' + server.address().port + '/goleor/', b = await chromium.launch(), errors = [], outside = [];
   const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
   async function open(drive, opt = phone, before) {
     const c = await b.newContext({ ...opt, serviceWorkers: drive ? 'block' : 'allow', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -71,7 +71,7 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
     async 'sharing'() {
       const p = await open(null, phone, () => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = { active: navigator.userActivation.isActive, file: d.files[0].name, type: d.files[0].type, big: d.files[0].size > 50000, text: d.text }; }; });
       await act(p, 'share').tap(); await wait(p, 900); await p.locator('#who').fill('Niamh'); await wait(p, 900); await shot(p, 'share'); await act(p, 'send').tap(); await wait(p, 300);
-      const s = await p.evaluate(() => window.shared); is('phone share', { ...s, text: s.text.startsWith('Goleor') && s.text.includes('Niamh') && s.text.includes('localhost') }, { active: true, file: 'my-plan.jpg', type: 'image/jpeg', big: true, text: true });
+      const s = await p.evaluate(() => window.shared); is('phone share', { ...s, text: s.text.startsWith('Goleor') && s.text.includes('Niamh') && s.text.includes('/goleor/') }, { active: true, file: 'my-plan.jpg', type: 'image/jpeg', big: true, text: true });
       const q = await open(null, { viewport: { width: 1280, height: 800 } }); await act(q, 'share').click(); await wait(q, 900); const [d] = await Promise.all([q.waitForEvent('download'), act(q, 'save').click()]); is('computer saves the picture', d.suggestedFilename(), 'my-plan.jpg'); await shot(q, 'computer');
     },
     async 'offline'() {
