@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goleor demo</title>
+<meta name="claude:search" content="Goleor is a visual life and goal planner. A plan is nine squares filling the screen, with the goal in the middle; tapping a square opens nine more inside it, as deep as you like. People type, tick squares off, and give each plan its own painted Irish or Japanese landscape or their own photo. Similar to a mandala chart, Harada method chart or vision board.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@500;700&family=Caveat:wght@600&family=Shippori+Mincho:wght@500;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <div id="sky" aria-hidden="true"></div>
+  <header id="top"></header>
+  <main id="stage"></main>
+  <main id="shelf" hidden></main>
+  <footer id="foot">
+    <button data-act="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6 10v9.5h12V10M10.5 19.5V14h3v5.5"/></svg>Home</button>
+    <button data-act="look"><svg viewBox="0 0 24 24"><path d="M3 18.5c3-6 5.5-9 7.5-9 2.5 0 3.5 5 6 5 1.5 0 2.5-1 4.5-3M3 18.5h18"/><circle cx="17" cy="6.5" r="2.2"/></svg>Look</button>
+    <button data-act="share"><svg viewBox="0 0 24 24"><path d="M12 14.5V4M8 7.5l4-3.7 4 3.7M6 11.5v8h12v-8"/></svg>Share</button>
+  </footer>
+  <div id="rain" aria-hidden="true" hidden></div>
+  <div id="floats" aria-hidden="true"></div>
+  <div id="over"></div>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
