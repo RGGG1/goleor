@@ -1,0 +1,50 @@
+# Goleor - Abundance Boards
+
+A life and goal planner. A plan is nine squares with the goal in the middle, and every square opens into nine more.
+
+It is a plain website with no server, no database, no accounts and no build step. Everything the visitor needs is in `site/`.
+
+- **Plans and photos** stay in the visitor's own browser. We never receive them.
+- **Google sign-in** is optional. It keeps a copy in a hidden folder in the visitor's own Google Drive, sent straight from their browser.
+- **Upkeep:** no packages are shipped to visitors and nothing needs renewing except the domain name. A new version shows up on a visitor's next visit.
+
+## Try it on a computer
+
+    npm install
+    npm start        # then open http://localhost:8080
+    npm test         # first time: npx playwright install chromium
+
+## Put it online
+
+Any host for plain files works. Point it at the `site` folder and leave the build command empty. `site/_headers` adds security headers on hosts that read that file, such as Cloudflare Pages and Netlify. The site must be served over https for offline use, sharing and Google sign-in to work.
+
+Do not set a `Cross-Origin-Opener-Policy: same-origin` header, because it breaks Google's sign-in window.
+
+## Turn on Google sign-in
+
+Until this is done the Google button simply does not appear.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), make a project and turn on the **Google Drive API**.
+2. Under **Google Auth Platform**, set the app name, choose **External**, and give the site's address and `/privacy.html` as the privacy page.
+3. Under **Data access**, add only the scope `https://www.googleapis.com/auth/drive.appdata`. Google lists it as non-sensitive.
+4. Under **Clients**, make a **Web application** client. Add the site's address, and `http://localhost:8080` for trying it, as **Authorised JavaScript origins**.
+5. Paste the client ID into `site/config.js`. It is public by design. There is no secret to keep.
+6. Press **Publish app**, or only listed test users can sign in.
+
+Google gives a browser about an hour of access at a time. With no server of our own to renew it, the visitor sometimes needs to tap to carry on copying. A dot on the menu shows when.
+
+## What is where
+
+| File | Job |
+| --- | --- |
+| `site/app.js`, `app.css`, `art/` | Screens and pictures. They come from the design demo |
+| `site/store.js` | Saving on the device, joining two copies, photos, backups |
+| `site/sync.js` | The optional Google copy |
+| `site/platform.js` | Phone sharing, back gesture, keyboard, home screen, menu footer |
+| `site/sw.js` | Opening without a connection |
+
+The `demo` branch holds the design demo exactly as it was delivered. To bring in a new round, commit it there and merge `demo` into `main`.
+
+When two devices change the same plan while apart, the newest is kept and the other is saved beside it as "(other copy)".
+
+Fonts are under the SIL Open Font License. The licences are in `site/fonts/`.

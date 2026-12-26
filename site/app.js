@@ -16,7 +16,7 @@ const wide = () => innerWidth > innerHeight;
 const isPhoto = (look) => look.startsWith('ph:');
 const isDark = (look) => look === 'night' || look === 'kyoto' || (isPhoto(look) && look.endsWith(':d'));
 const tone = (look) => (isDark(look) ? ' dk' : '') + (JAPAN.includes(look) ? ' ja' : '');
-const art = (look) => isPhoto(look) ? Store.photoUrl(look, () => { drawSky(); }) || art('hills') : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
+const art = (look) => isPhoto(look) ? Store.photoUrl(look, () => { drawSky(); if (page === 'list') drawList(); }) || art('hills') : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
 const thumb = (look) => isPhoto(look) ? art(look) : 'art/t-' + look + '.jpg';
 const warm = new Set();
 function preload(look) { const u = art(look); if (!warm.has(u)) { warm.add(u); const i = new Image(); i.src = u; } }
@@ -122,6 +122,7 @@ function chrome() {
     + (deep ? '<button class="bk" data-act="back" aria-label="Back to ' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '"><svg viewBox="0 0 22 22"><path d="M13.5 4 6.5 11l7 7"/></svg><span>' + esc(title(at(cur.id, cur.path.slice(0, -1)))) + '</span></button>' : '<span class="name">' + (page === 'list' ? 'My plans' : SITE) + '</span>')
     + (page === 'board' ? '<button class="ib dots r" data-act="more" aria-label="Options for this ' + WORD + '"><svg viewBox="0 0 22 22"><circle cx="4.5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/></svg></button>' : '');
   const [h, l, s] = foot.children; h.className = page === 'board' && !deep && !sheet ? 'cur' : ''; l.className = sheet === 'look' ? 'cur' : ''; s.className = sheet === 'share' ? 'cur' : ''; l.hidden = s.hidden = page === 'list';
+  Site.depth((page === 'list' ? 1 : cur.path.length) + (sheet ? 1 : 0), () => { if (sheet) closeSheet(); else back(); });
   if (wet && !rain.children.length) rain.innerHTML = Array.from({ length: 34 }, (_, i) => '<i style="left:' + (i * 37.7) % 104 + '%;animation-duration:' + (0.9 + ((i * 7) % 9) / 10) + 's;animation-delay:-' + ((i * 13) % 17) / 10 + 's;opacity:' + (0.25 + ((i * 5) % 7) / 16) + '"></i>').join('');
   rain.hidden = !wet;
 }
@@ -221,10 +222,11 @@ let tg = null, hide = false;
 function closeSheet() { if (!sheet) return; sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
+  toastEl.hidden = true;
   const jp = prefs.style === 'jp';
   show('menu', '<nav class="drawer"><p class="dn">' + SITE + '</p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button>'
     + '<div class="seg" role="group" aria-label="Style"><button data-act="irish" class="' + (jp ? '' : 'cur') + '" aria-pressed="' + !jp + '">Irish</button><button data-act="japan" class="' + (jp ? 'cur' : '') + '" aria-pressed="' + jp + '">Japanese</button></div>'
-    + '<div class="dend"><p>' + (Store.status === 'account' ? 'Saved privately to your Claude account, so your plans follow you between your phone and computer.' : 'Saved in this browser only.') + '</p><p>Google sign-in will go here in the real site.</p><claude-share></claude-share><button class="lnk" data-act="reset">Start the demo again</button></div></nav>');
+    + Site.foot() + '</nav>');
 }
 function options(id, path, i) {
   tg = { id, path }; const n = at(id, path); hideHint();
@@ -272,13 +274,13 @@ async function usePhoto(file) {
 // ---------- share ----------
 const line = () => SITE + (prefs.who.trim() ? ' - ' + prefs.who.trim() : '') + '. Create your own ' + WORD + '.';
 function shareSheet() {
-  show('share', '<section class="sheet shr"><canvas id="card" width="1080" height="1620" role="img" aria-label="Picture of this ' + WORD + '"></canvas><div class="sinfo"><p class="line" id="line"></p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row"><button class="bt" data-act="copy">Copy the text</button><button class="bt go" data-act="save">Save picture</button></div></section>');
+  show('share', '<section class="sheet shr"><canvas id="card" width="1080" height="1620" role="img" aria-label="Picture of this ' + WORD + '"></canvas><div class="sinfo"><p class="line" id="line"></p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the text</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
   $('line').textContent = line(); $('who').oninput = (e) => { prefs.who = e.target.value; Store.persist(); $('line').textContent = line(); drawCard(); }; drawCard();
 }
 const loadImg = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
-let cardRun = 0;
+let cardRun = 0, cardBlob = null;
 async function drawCard() {
-  const cv = $('card'), run = ++cardRun; if (!cv) return; const st = styleAt(cur.id, cur.path), me = at(cur.id, cur.path), ks = (me && me.kids) || none(), fam = face(st.font, st.look), dk = isDark(st.look), ja = JAPAN.includes(st.look);
+  const cv = $('card'), run = ++cardRun; cardBlob = null; if (!cv) return; const st = styleAt(cur.id, cur.path), me = at(cur.id, cur.path), ks = (me && me.kids) || none(), fam = face(st.font, st.look), dk = isDark(st.look), ja = JAPAN.includes(st.look);
   const [img] = await Promise.all([loadImg(isPhoto(st.look) ? art(st.look) : 'art/' + st.look + '.jpg'), document.fonts.load('500 40px "' + fam + '"'), document.fonts.load('700 40px "' + fam + '"')]).catch(() => [null]);
   if (run !== cardRun || !$('card')) return;
   const g = cv.getContext('2d'), W = 1080, H = 1620, m = 40, bh = 1430, bw = W - 2 * m, rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); }, C = dk ? '9,21,37' : '251,248,239', ink = dk ? '#fdf4de' : '#1d2f27';
@@ -298,13 +300,10 @@ async function drawCard() {
     g.restore();
   }
   g.restore(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, m + bh + (H - m - bh) / 2);
+  cv.toBlob((b) => { if (run === cardRun) cardBlob = b; }, 'image/jpeg', 0.92); // ready before the tap: phones refuse to share after a wait
 }
-async function savePicture() {
-  const cv = $('card'); if (!cv) return; const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
-  const dl = window.claude && window.claude.use ? await claude.use('downloads') : null;
-  if (!dl) { say('This view cannot save files. Take a screenshot instead.'); return; }
-  try { await dl.save({ filename: 'my-plan.jpg', data: blob }); closeSheet(); say('Picture saved'); } catch (e) { if (e.code !== 'declined') say('The picture could not be saved here'); }
-}
+function savePicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } Site.download(cardBlob, 'my-plan.jpg'); closeSheet(); say('Picture saved'); }
+async function sendPicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } try { await Site.share(cardBlob, line()); closeSheet(); } catch (e) { if (e.name !== 'AbortError') say('Your phone would not share it. Save the picture instead'); } }
 
 // ---------- my plans ----------
 function mini(id) {
@@ -324,7 +323,6 @@ function restyle(jp) {
   prefs.style = jp ? 'jp' : 'ie'; const from = jp ? IRISH : JAPAN, to = jp ? JAPAN : IRISH, walk = (n) => { if (!n) return; const i = from.indexOf(n.look); if (i >= 0) n.look = to[i]; (n.kids || []).forEach(walk); };
   Store.live().forEach((p) => { walk(p.root); Store.touch(p.id); }); settle(); if (lay) fill(lay); else drawList(); drawSky('fade'); warmKids(); menu(); over.querySelectorAll('.drawer,.veil').forEach((x) => { x.style.animation = 'none'; });
 }
-function reset() { Store.live().forEach((p) => Store.remove(p.id)); prefs.style = 'ie'; const ids = samples().map((r) => Store.add(r)); closeSheet(); cur = { id: ids[0], path: [] }; go(ids[0], []); say('Back to the sample plans'); }
 
 // ---------- messages ----------
 let tt = 0;
@@ -337,9 +335,9 @@ const ACT = {
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
   scene: (v) => setLook({ look: v }), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
-  copy: async () => { try { await navigator.clipboard.writeText(line()); say('Copied'); } catch (e) { say('This browser would not copy. The text is: ' + line()); } }, save: savePicture,
-  reset: () => show('reset', '<section class="sheet"><h2>Start the demo again?</h2><p>All your plans go, and the sample ones come back. This cannot be undone.</p><div class="row"><button class="bt" data-act="close">Keep my plans</button><button class="bt fill" data-act="doreset">Start again</button></div></section>'), doreset: reset,
+  copy: async () => { try { await navigator.clipboard.writeText(line()); say('Copied'); } catch (e) { say('This browser would not copy. The text is: ' + line()); } }, save: savePicture, send: sendPicture,
 };
+Object.assign(ACT, Site.actions({ show, say, close: closeSheet, list: openList, photo: () => { drawSky(); if (page === 'list') drawList(); } }));
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset.v); });
 
 // ---------- start ----------
@@ -363,5 +361,4 @@ if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made
 start(!known);
 if (document.fonts) document.fonts.ready.then(() => { fits.clear(); if (lay && !ed) fill(lay); });
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fits.clear(); if (lay && !ed) fill(lay); });
-Store.connect().catch(() => {});
 }

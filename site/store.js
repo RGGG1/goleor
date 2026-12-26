@@ -1,116 +1,153 @@
-// Keeps plans on this device, and in the person's own private space when the page can reach it.
+// Keeps plans and photos on this device. Nothing here talks to a network; sync.js does that, and only if asked.
 const Store = (() => {
-  const KEY = 'goleor-1', plans = new Map();
-  let col = null, heard = false, busy = false, pristine = true, timer = 0, onChange = () => {}, status = 'device';
-  const dirty = new Set(), prefs = { who: '', style: 'ie', cur: null, seen: false };
+  const KEY = 'goleor-1', DAY = 864e5, plans = new Map();
+  let pristine = true, synced = {}, failed = false, onChange = () => {}, onTouch = () => {}, onFail = () => {}, fetchPhoto = async () => null;
+  const prefs = { who: '', style: 'ie', cur: null, seen: false };
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const bornAt = (id) => parseInt(id.slice(1, -5), 36) || 0;
   const live = () => [...plans.values()].filter((p) => !p.del).sort((a, b) => a.made - b.made);
 
-  function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify({ plans: [...plans.values()], dirty: [...dirty], prefs, pristine })); } catch (e) { /* private window: the demo still runs */ }
+  // ---------- checking anything that comes from a file, another tab or Google ----------
+  const okId = (id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id), num = (n) => (Number.isFinite(n) ? n : 0);
+  const PHOTO = /^ph:l:([\w-]{1,40}):[bd]$/;
+  function cleanNode(n, depth = 0) {
+    if (!n || typeof n !== 'object' || depth > 200) return null;
+    const look = typeof n.look === 'string' && (PHOTO.test(n.look) || /^[\w-]{1,30}$/.test(n.look)) ? n.look : null;
+    return {
+      t: typeof n.t === 'string' ? n.t.slice(0, 80) : '', d: typeof n.d === 'boolean' ? n.d : null, look, font: typeof n.font === 'string' && /^[a-z]{1,12}$/.test(n.font) ? n.font : null,
+      kids: Array.isArray(n.kids) ? Array.from({ length: 8 }, (_, i) => cleanNode(n.kids[i], depth + 1)) : null,
+    };
   }
-  function load() {
+  function cleanPlan(p) {
+    if (!p || !okId(p.id)) return null;
+    const root = cleanNode(p.root), del = !!p.del; if (!root && !del) return null;
+    return { id: p.id, made: num(p.made), at: num(p.at), del, root };
+  }
+
+  // ---------- this device ----------
+  function read() {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (!s || !s.plans.length) return false;
-      s.plans.forEach((p) => plans.set(p.id, p)); s.dirty.forEach((d) => dirty.add(d)); Object.assign(prefs, s.prefs); pristine = s.pristine;
-      return live().length > 0;
-    } catch (e) { return false; }
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!s || !Array.isArray(s.plans)) return null;
+      return { ...s, plans: s.plans.map(cleanPlan).filter(Boolean), synced: s.synced || {}, prefs: s.prefs || {} };
+    } catch (e) { return null; }
+  }
+  // Another tab may have saved since we last looked: take whatever is newer there before writing.
+  function absorb() {
+    const s = read(); if (!s || s.pristine) return false;
+    let changed = false;
+    if (pristine) { plans.clear(); pristine = false; changed = true; }
+    s.plans.forEach((p) => { const mine = plans.get(p.id); if (!mine || p.at > mine.at) { plans.set(p.id, p); changed = true; } if (s.synced[p.id] > (synced[p.id] || 0)) synced[p.id] = s.synced[p.id]; });
+    return changed;
+  }
+  function write() {
+    try { localStorage.setItem(KEY, JSON.stringify({ plans: [...plans.values()], synced, prefs, pristine })); failed = false; return true; } catch (e) { if (!failed) { failed = true; onFail(); } return false; }
+  }
+  function persist() { const changed = absorb(), ok = write(); if (changed) onChange(true); return ok; }
+  function load() {
+    const s = read(); if (!s || !s.plans.length) return false;
+    const old = Date.now() - DAY;
+    s.plans.forEach((p) => { if (p.del && p.at < old) { if (s.synced[p.id] == null) return; p.root = null; } plans.set(p.id, p); });
+    Object.assign(prefs, s.prefs); synced = s.synced; pristine = !!s.pristine; tidyPhotos();
+    return live().length > 0;
   }
   function seed(list) { list.forEach((p) => plans.set(p.id, p)); pristine = true; }
 
   function touch(id) {
     const p = plans.get(id); if (!p) return;
-    if (pristine) { pristine = false; plans.forEach((x) => { if (x.id !== id) { x.at = 1; dirty.add(x.id); } }); }
-    p.at = Math.max(Date.now(), p.at + 1); dirty.add(id); persist();
-    clearTimeout(timer); timer = setTimeout(flush, 700);
+    if (pristine) { pristine = false; plans.forEach((x) => { if (x.id !== id) x.at = 1; }); keep(); }
+    p.at = Math.max(Date.now(), p.at + 1); persist(); onTouch();
   }
+  function keep() { if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); }
   function add(root) { const id = newId(); plans.set(id, { id, made: Date.now(), at: 0, root }); touch(id); return id; }
   function remove(id) { const p = plans.get(id); if (p) { p.del = true; touch(id); } }
-  function restore(id) { const p = plans.get(id); if (p) { p.del = false; touch(id); } }
+  function restore(id) { const p = plans.get(id); if (p && p.root) { p.del = false; touch(id); } }
 
-  async function flush() {
-    if (busy || !col || !heard) return;
-    busy = true;
-    while (dirty.size) {
-      const id = dirty.values().next().value, p = plans.get(id); dirty.delete(id);
-      if (!p) continue;
-      const at = p.at;
-      try {
-        await col.doc(id).set({ at, made: p.made, del: !!p.del, body: p.del ? '' : JSON.stringify(p.root) });
-        if (p.at !== at) dirty.add(id);
-      } catch (e) {
-        dirty.add(id);
-        if (e && (e.code === 'unavailable' || e.code === 'resource_exhausted')) { clearTimeout(timer); timer = setTimeout(flush, 5000); }
-        else { status = 'device'; col = null; onChange(false); }
-        break;
-      }
-    }
-    busy = false; persist();
-  }
+  addEventListener('storage', (e) => { if (e.key === KEY && absorb()) onChange(true); });
+  addEventListener('pageshow', (e) => { if (e.persisted && absorb()) onChange(true); });
 
-  function merge(snap) {
-    const first = !heard && !snap.metadata.fromCache;
-    const remote = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    let changed = false;
-    // Nothing of the person's own is here yet, so what they saved elsewhere replaces the samples.
-    if (pristine && remote.length) { plans.clear(); dirty.clear(); pristine = false; changed = true; }
-    remote.forEach((r) => {
-      const mine = plans.get(r.id);
-      if (mine && (mine.at > r.at || (mine.at === r.at))) return;
-      let root = null;
-      if (!r.del) { try { root = JSON.parse(r.body); } catch (e) { return; } }
-      plans.set(r.id, { id: r.id, made: r.made, at: r.at, del: r.del, root: root || (mine && mine.root) }); dirty.delete(r.id); changed = true;
+  // ---------- joining up two copies ----------
+  const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function copyOf(p) { const root = cleanNode(p.root), id = newId(); root.t = ((root.t || 'Untitled').slice(0, 66) + ' (other copy)'); plans.set(id, { id, made: p.made + 1, at: Date.now(), del: false, root }); }
+  // Newest wins. If both copies changed since they last met, the older one is kept beside it, so no words are lost.
+  function merge(list) {
+    const theirs = list.map(cleanPlan).filter(Boolean); let changed = false;
+    if (pristine && theirs.some((r) => !r.del)) { plans.clear(); pristine = false; changed = true; }
+    theirs.forEach((r) => {
+      const mine = plans.get(r.id), last = synced[r.id], take = () => { plans.set(r.id, r); changed = true; };
+      if (!mine) take();
+      else if (mine.at === r.at) { /* same */ }
+      else if (mine.at === last) take();
+      else if (r.at === last) { /* ours is newer and gets sent */ }
+      else if (mine.del) take();
+      else if (r.del) mine.at = Math.max(mine.at, r.at + 1);
+      else if (alike(mine.root, r.root)) take();
+      else if (r.at > mine.at) { copyOf(mine); take(); }
+      else { copyOf(r); changed = true; }
+      synced[r.id] = r.at;
     });
-    if (first) {
-      heard = true; status = 'account';
-      const have = new Map(remote.map((r) => [r.id, r.at]));
-      if (!pristine) plans.forEach((p) => { if ((have.get(p.id) || -1) < p.at) dirty.add(p.id); });
-      flush();
-    }
-    persist();
-    if (changed || first) onChange(changed);
+    write(); if (changed) onChange(true);
   }
-  async function connect() {
-    if (!window.claude || !window.claude.use) return;
-    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-    const id = db && user && await user.id();
-    if (!id) return;
-    col = db.collection('data/users/' + id);
-    col.onSnapshot(merge, () => { col = null; status = 'device'; onChange(false); });
-  }
+  function mark(id, at) { synced[id] = at; write(); }
+  function forget() { synced = {}; write(); }
 
-  // Photos: shrunk, kept in this browser at once, then uploaded so other devices can show them.
+  // ---------- photos: shrunk, then kept in this browser ----------
   const urls = new Map();
-  const box = () => new Promise((ok, no) => { const r = indexedDB.open('goleor-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  const io = async (mode, fn) => { const d = await box(); return new Promise((ok, no) => { const r = fn(d.transaction('p', mode).objectStore('p')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
+  let opened = null;
+  const box = () => opened || (opened = new Promise((ok, no) => { const r = indexedDB.open('goleor-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => { r.result.onclose = () => { opened = null; }; ok(r.result); }; r.onerror = () => { opened = null; no(r.error); }; }));
+  const io = async (mode, fn) => { const d = await box(); return new Promise((ok, no) => { const t = d.transaction('p', mode), r = fn(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+  const getPhoto = (id) => io('readonly', (s) => s.get(id)), putPhoto = (id, blob) => io('readwrite', (s) => s.put(blob, id)), photoIds = () => io('readonly', (s) => s.getAllKeys());
+  function usedPhotos() { const out = new Set(), walk = (n) => { if (!n) return; const m = PHOTO.exec(n.look || ''); if (m) out.add(m[1]); (n.kids || []).forEach(walk); }; live().forEach((p) => walk(p.root)); return out; }
+  async function tidyPhotos() { try { const used = usedPhotos(), old = Date.now() - DAY; for (const id of await photoIds()) if (!used.has(id) && bornAt(id) < old) await io('readwrite', (s) => s.delete(id)); } catch (e) { /* no photo storage here */ } }
   async function shrink(file) {
-    const url = URL.createObjectURL(file), img = new Image(); img.src = url; await img.decode();
+    const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+    try { await img.decode(); } finally { URL.revokeObjectURL(url); }
     const k = Math.min(1, 1900 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const t = document.createElement('canvas'); t.width = t.height = 12; const x = t.getContext('2d'); x.drawImage(c, 0, 0, 12, 12);
     const d = x.getImageData(0, 0, 12, 12).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
-    return { blob: await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.84)), dark: sum / 144 < 88 };
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.84)); if (!blob) throw new Error('no picture');
+    return { blob, dark: sum / 144 < 88 };
   }
   async function photo(file) {
-    const { blob, dark } = await shrink(file), id = newId(), tone = dark ? 'd' : 'b';
-    urls.set('l:' + id, URL.createObjectURL(blob));
-    let kept = true; try { await io('readwrite', (s) => s.put(blob, id)); } catch (e) { kept = false; }
-    const uploaded = (async () => {
-      const assets = window.claude && window.claude.use && await claude.use('assets'); if (!assets) return null;
-      const r = await assets.upload(blob); urls.set('a:' + r.id, urls.get('l:' + id)); return 'ph:a:' + r.id + ':' + tone;
-    })().catch(() => null);
-    return { look: 'ph:l:' + id + ':' + tone, uploaded, kept };
+    const { blob, dark } = await shrink(file), id = newId();
+    urls.set(id, URL.createObjectURL(blob));
+    let kept = true; try { await putPhoto(id, blob); } catch (e) { kept = false; }
+    return { look: 'ph:l:' + id + ':' + (dark ? 'd' : 'b'), uploaded: Promise.resolve(null), kept };
   }
   function photoUrl(look, ready) {
-    const [, where, id] = look.split(':'), k = where + ':' + id;
-    if (urls.has(k)) return urls.get(k);
-    if (where === 'a') { urls.set(k, '/_blob/' + encodeURIComponent(id)); return urls.get(k); }
-    urls.set(k, ''); io('readonly', (s) => s.get(id)).then((b) => { if (b) { urls.set(k, URL.createObjectURL(b)); ready(); } }).catch(() => {});
+    const m = PHOTO.exec(look); if (!m) return '';
+    const id = m[1]; if (urls.has(id)) return urls.get(id);
+    urls.set(id, '');
+    getPhoto(id).catch(() => null).then((b) => b || fetchPhoto(id)).then((b) => { if (b) { urls.set(id, URL.createObjectURL(b)); ready(); } else urls.delete(id); }).catch(() => urls.delete(id));
     return '';
   }
 
-  return { plans, prefs, live, load, seed, touch, add, remove, restore, persist, connect, photo, photoUrl, on: (f) => { onChange = f; }, get status() { return status; }, get heard() { return heard; } };
+  // ---------- a backup file ----------
+  const toText = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+  function fromText(s) { const bin = atob(s.split(',')[1]), a = new Uint8Array(bin.length); for (let i = 0; i < a.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); }
+  async function backup() {
+    const photos = {}; for (const id of usedPhotos()) { const b = await getPhoto(id).catch(() => null); if (b) photos[id] = await toText(b); }
+    return new Blob([JSON.stringify({ goleor: 1, plans: live(), photos })], { type: 'application/json' });
+  }
+  async function openBackup(file) {
+    const s = JSON.parse(await file.text()); if (!s || !s.goleor || !Array.isArray(s.plans)) throw new Error('not a backup');
+    const list = s.plans.map(cleanPlan).filter((p) => p && !p.del); if (!list.length) throw new Error('empty');
+    for (const [id, text] of Object.entries(s.photos || {})) if (okId(id) && /^data:image\/jpeg;base64,/.test(text)) await putPhoto(id, fromText(text)).catch(() => {});
+    if (pristine) { plans.clear(); pristine = false; }
+    let n = 0;
+    list.forEach((p) => {
+      const mine = plans.get(p.id);
+      if (mine && !mine.del && alike(mine.root, p.root)) return;
+      n++; if (mine && !mine.del) copyOf(p); else plans.set(p.id, { ...p, at: Date.now() });
+    });
+    write(); onChange(true); onTouch(); return n;
+  }
+
+  return {
+    plans, prefs, live, load, seed, touch, add, remove, restore, persist, photo, photoUrl, merge, mark, forget, backup, openBackup, getPhoto, putPhoto, photoIds, usedPhotos, bornAt, okId,
+    on: (f) => { onChange = f; }, onTouch: (f) => { onTouch = f; }, onFail: (f) => { onFail = f; }, onPhoto: (f) => { fetchPhoto = f; },
+    get pristine() { return pristine; }, get synced() { return synced; },
+  };
 })();

@@ -2,11 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Goleor demo</title>
-<meta name="claude:search" content="Goleor is a visual life and goal planner. A plan is nine squares filling the screen, with the goal in the middle; tapping a square opens nine more inside it, as deep as you like. People type, tick squares off, and give each plan its own painted Irish or Japanese landscape or their own photo. Similar to a mandala chart, Harada method chart or vision board.">
+<title>Goleor - Abundance Boards</title>
+<meta name="description" content="Plan the life you want, nine squares at a time. Put a goal in the middle, open any square into nine more, and tick things off. Free, no login, and your plans stay on your device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@500;700&family=Caveat:wght@600&family=Shippori+Mincho:wght@500;700&display=swap">
+<meta name="theme-color" content="#e9ecdc">
+<meta property="og:title" content="Goleor - Abundance Boards">
+<meta property="og:description" content="Plan the life you want, nine squares at a time.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Goleor">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -25,7 +32,10 @@
   <div id="over"></div>
   <div id="toast" role="status" hidden></div>
 </div>
+<script src="config.js"></script>
 <script src="store.js"></script>
+<script src="sync.js"></script>
+<script src="platform.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

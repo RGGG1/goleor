@@ -1,0 +1,6 @@
+{
+  "name": "goleor",
+  "private": true,
+  "scripts": { "start": "node tests/serve.js 8080", "test": "node tests/run.js" },
+  "devDependencies": { "playwright": "^1.63.0" }
+}

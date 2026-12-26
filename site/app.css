@@ -95,3 +95,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .shr .row{grid-column:1/-1;margin-top:2px}
 #toast{position:absolute;z-index:30;left:50%;bottom:72px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#1d2f27;color:#fbf8ef;border-radius:24px;padding:10px 20px;min-height:46px;max-width:92%;animation:fade .25s}#toast.high{bottom:auto;top:60px}#toast span{overflow-wrap:anywhere}#toast button{min-height:44px;margin:-10px 0;color:#ffd98a;font-weight:700}
 @media(prefers-reduced-motion:reduce){.v,.tk i{transition:none}.drawer,.sheet,.veil,#toast{animation:none}#rain,#floats{display:none}}
+
+/* the real site: account, backups and a dot on the menu when Google needs a tap */
+.dend .lnk{display:inline-flex;align-items:center}.dend>.lnk,.dend>div{display:flex;align-items:center}#acct{flex-wrap:wrap}#acct p{width:100%}
+.pick{position:relative;cursor:pointer}.pick input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.bt:disabled{opacity:.55;cursor:default}
+.nudge [data-act="menu"]{position:relative}.nudge [data-act="menu"]::after{content:"";position:absolute;right:7px;top:8px;width:9px;height:9px;border-radius:50%;background:#c8842a;border:1.5px solid #fff}

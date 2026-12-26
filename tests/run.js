@@ -1,0 +1,100 @@
+// Runs the real site in a phone-sized browser. Google is played by a small stand-in below, so no account is needed.
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), os = require('os'), serve = require('./serve');
+const SITE = path.join(__dirname, '..', 'site'), SHOTS = process.env.SHOTS;
+let passed = 0, failed = 0;
+const is = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) passed++; else { failed++; console.log('FAIL ' + name + '\n  got  ' + a + '\n  want ' + b); } };
+const wait = (p, ms = 750) => p.waitForTimeout(ms);
+const act = (p, a) => p.locator('[data-act="' + a + '"]').first(), L = (p, l) => p.locator('[aria-label="' + l + '"]').first();
+const words = (p) => p.$$eval('.lay:not(.going) .tx span', (x) => x.map((e) => e.textContent)), mid = async (p) => (await words(p))[4];
+
+function fakeDrive() {
+  const files = new Map(); let n = 0; const d = { files, calls: 0, down: 0 };
+  d.handle = async (route) => {
+    const q = route.request(), u = new URL(q.url()), m = q.method(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, json = (o, status = 200) => route.fulfill({ status, headers: cors, json: o });
+    if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    d.calls++; if (d.down) return json({ error: {} }, d.down); if (q.headers().authorization !== 'Bearer good') return json({}, 401);
+    if (u.pathname.endsWith('/about')) return json({ user: { permissionId: 'me', emailAddress: 'someone@example.com' } });
+    const id = u.pathname.split('/files/')[1];
+    if (u.pathname.startsWith('/upload')) {
+      const raw = q.postDataBuffer(), mark = Buffer.from(/boundary=(\S+)/.exec(q.headers()['content-type'])[1]), sep = Buffer.from('\r\n\r\n');
+      const h1 = raw.indexOf(sep) + 4, e1 = raw.indexOf(mark, h1) - 4, h2 = raw.indexOf(sep, e1) + 4, e2 = raw.lastIndexOf(mark) - 4, head = JSON.parse(raw.subarray(h1, e1)), key = id || 'f' + ++n;
+      files.set(key, { ...(files.get(key) || {}), ...head, id: key, body: raw.subarray(h2, e2) }); return json({ id: key });
+    }
+    if (!id) return json({ files: [...files.values()].map(({ body, ...f }) => f) });
+    if (!files.has(id)) return json({}, 404); if (m === 'DELETE') { files.delete(id); return route.fulfill({ status: 204, headers: cors }); }
+    return route.fulfill({ status: 200, headers: cors, body: files.get(id).body });
+  };
+  d.plans = () => [...files.values()].filter((f) => f.name.startsWith('plan-')).map((f) => JSON.parse(f.body)); return d;
+}
+const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>setTimeout(()=>c.callback({access_token:window.badToken?'bad':'good',expires_in:3600}),50)}),hasGrantedAllScopes:()=>true,revoke:(t,f)=>f({successful:true})}}}";
+
+(async () => {
+  const server = await serve(0), base = 'http://localhost:' + server.address().port + '/', b = await chromium.launch(), errors = [], outside = [];
+  const phone = { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+  async function open(drive, opt = phone, before) {
+    const c = await b.newContext({ ...opt, serviceWorkers: drive ? 'block' : 'allow', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    if (drive) { await c.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.GOLEOR={googleClientId:'test'}" })); await c.route('https://accounts.google.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: GSI })); await c.route('https://www.googleapis.com/**', drive.handle); }
+    if (before) await c.addInitScript(before);
+    const p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/401|503|ERR_INTERNET|ERR_FAILED|Failed to load/.test(m.text())) errors.push(m.text()); }); p.on('request', (q) => { if (!q.url().startsWith(base) && !/^(blob|data):/.test(q.url())) outside.push(q.url()); });
+    await p.goto(base); await wait(p, 900); return p;
+  }
+  const shot = (p, n) => (SHOTS ? p.screenshot({ path: path.join(SHOTS, n + '.png') }) : 0);
+  const write = async (p, square, text) => { await L(p, 'Write in square ' + square).tap(); await p.keyboard.type(text); await p.keyboard.press('Escape'); };
+
+  const parts = {
+    async 'saving on this device'() {
+      const p = await open(); await act(p, 'menu').tap(); await wait(p, 400); await shot(p, 'menu'); is('no Google button without an ID', await act(p, 'google').count(), 0); await act(p, 'new').tap(); await wait(p, 300);
+      await p.keyboard.type('Learn the fiddle'); await p.keyboard.press('Enter'); await p.keyboard.type('Find a teacher'); await p.keyboard.press('Enter'); await p.reload(); await wait(p, 900);
+      is('kept after closing', (await words(p)).filter((x) => x !== '+'), ['Find a teacher', 'Learn the fiddle']);
+      const q = await p.context().newPage(); await q.goto(base); await wait(q, 700); await L(q, 'Tick Find a teacher').tap(); await wait(p, 300); is('a second tab stays in step', await L(p, 'Untick Find a teacher').count(), 1);
+      await L(p, 'Open Find a teacher').tap(); await wait(p); await act(p, 'look').tap(); await wait(p, 300); await p.locator('#photo').setInputFiles(path.join(SITE, 'art', 'nightw.jpg')); await wait(p, 900); await p.reload(); await wait(p, 1000);
+      is('photo kept', await p.$eval('.scene', (e) => e.style.backgroundImage.slice(5, 10)), 'blob:');
+      // backup, then open it in a clean browser
+      await act(p, 'menu').tap(); await wait(p, 350); const [d] = await Promise.all([p.waitForEvent('download'), act(p, 'backup').tap()]), f = path.join(os.tmpdir(), 'goleor-test-backup.json'); await d.saveAs(f);
+      const r = await open(); await act(r, 'menu').tap(); await wait(r, 350); await r.locator('#unpack').setInputFiles(f); await wait(r, 900); is('backup opens', (await r.$$eval('.cap span', (x) => x.map((e) => e.textContent))).includes('Learn the fiddle'), true);
+      const n = await r.$$eval('.cap', (x) => x.length); await act(r, 'menu').tap(); await wait(r, 350); await r.locator('#unpack').setInputFiles(f); await wait(r, 600); is('opening it twice adds nothing', await r.$$eval('.cap', (x) => x.length), n);
+      await act(r, 'menu').tap(); await wait(r, 350); await r.locator('#unpack').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"goleor":1,"plans":[{"id":"\\"><img src=x onerror=alert(1)>","root":{"t":"bad"}}]}') }); await wait(r, 500); is('a tampered backup is refused', await r.locator('#toast span').textContent(), 'That is not a Goleor backup');
+    },
+    async 'back gesture'() {
+      const p = await open(); await L(p, 'Open Health').tap(); await wait(p); await L(p, 'Open Run 10k').tap(); await wait(p); is('two deep', await mid(p), 'Run 10k');
+      await act(p, 'share').tap(); await wait(p, 400); await p.goBack(); await wait(p, 400); is('back closes the sheet first', [await p.locator('.sheet').count(), await mid(p)], [0, 'Run 10k']);
+      await p.goBack(); await wait(p); is('then steps out one', await mid(p), 'Health'); await act(p, 'back').tap(); await wait(p); is('the arrow agrees', await mid(p), 'A calmer, stronger year'); is('nothing left to go back to', await p.evaluate(() => (history.state || { d: 0 }).d), 0);
+      await L(p, 'Open Health').tap(); await wait(p); await L(p, 'Open Run 10k').tap(); await wait(p); await act(p, 'home').tap(); await wait(p); await L(p, 'Open Mind').tap(); await wait(p); await p.goBack(); await wait(p); is('home then in then back', await mid(p), 'A calmer, stronger year');
+      await p.goForward(); await wait(p); is('forward does no harm', [await mid(p), await p.evaluate(() => (history.state || { d: 0 }).d)], ['A calmer, stronger year', 0]);
+      await act(p, 'menu').tap(); await wait(p, 350); await act(p, 'list').tap(); await wait(p, 400); await p.goBack(); await wait(p, 500); is('back leaves My plans', await p.locator('#shelf').isHidden(), true);
+    },
+    async 'sharing'() {
+      const p = await open(null, phone, () => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = { active: navigator.userActivation.isActive, file: d.files[0].name, type: d.files[0].type, big: d.files[0].size > 50000, text: d.text }; }; });
+      await act(p, 'share').tap(); await wait(p, 900); await p.locator('#who').fill('Niamh'); await wait(p, 900); await shot(p, 'share'); await act(p, 'send').tap(); await wait(p, 300);
+      const s = await p.evaluate(() => window.shared); is('phone share', { ...s, text: s.text.startsWith('Goleor') && s.text.includes('Niamh') && s.text.includes('localhost') }, { active: true, file: 'my-plan.jpg', type: 'image/jpeg', big: true, text: true });
+      const q = await open(null, { viewport: { width: 1280, height: 800 } }); await act(q, 'share').click(); await wait(q, 900); const [d] = await Promise.all([q.waitForEvent('download'), act(q, 'save').click()]); is('computer saves the picture', d.suggestedFilename(), 'my-plan.jpg'); await shot(q, 'computer');
+    },
+    async 'offline'() {
+      const p = await open(); await p.evaluate(() => navigator.serviceWorker.ready); await wait(p, 1200); await p.context().setOffline(true); await p.reload(); await wait(p, 1000);
+      is('opens offline', await mid(p), 'A calmer, stronger year'); is('with its lettering', await p.evaluate(() => [...document.fonts].some((f) => f.family.includes('Alegreya') && f.weight === '700' && f.status === 'loaded')), true); is('and its picture', await p.evaluate(() => fetch(document.querySelector('.scene').style.backgroundImage.slice(5, -2)).then((r) => r.ok)), true);
+    },
+    async 'Google copy'() {
+      const g = fakeDrive(), p = await open(g); is('nothing sent to Google before asking', [g.calls, outside.filter((u) => u.includes('google')).length], [0, 0]);
+      const join = async (x) => { await act(x, 'menu').tap(); await wait(x, 350); await act(x, 'google').tap(); await wait(x, 400); await act(x, 'glink').tap(); await wait(x, 1500); };
+      await L(p, 'Tick Mind').tap(); await L(p, 'Open Health').tap(); await wait(p); await act(p, 'look').tap(); await wait(p, 300); await p.locator('#photo').setInputFiles(path.join(SITE, 'art', 'nightw.jpg')); await wait(p, 900); await act(p, 'close').tap(); await act(p, 'home').tap(); await wait(p);
+      await act(p, 'menu').tap(); await wait(p, 350); await act(p, 'google').tap(); await wait(p, 400); await shot(p, 'google'); await act(p, 'glink').tap(); await wait(p, 1500); is('plans and photo copied', [g.plans().length, [...g.files.values()].filter((f) => f.name.startsWith('photo-')).length], [3, 1]);
+      const q = await open(g); await join(q); is('second device has them', await L(q, 'Untick Mind').count(), 1); await L(q, 'Open Health').tap(); await wait(q, 1000); is('and the photo', await q.$eval('.scene', (e) => e.style.backgroundImage.slice(5, 10)), 'blob:'); await act(q, 'home').tap(); await wait(q);
+      await L(q, 'Tick Travel').tap(); await wait(q, 3400); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(p, 1200); is('a change comes back', await L(p, 'Untick Travel').count(), 1);
+      // both change the same plan while apart
+      g.down = 503; await L(p, 'Tick Play').tap(); await wait(p, 30); await L(q, 'Tick Money').tap(); await wait(q, 3200); g.down = 0;
+      await p.evaluate(() => Sync.run()); await q.evaluate(() => Sync.run()); await p.evaluate(() => Sync.run()); await wait(p, 300);
+      const names = (x) => x.evaluate(() => Store.live().map((y) => y.root.t).sort()); is('a clash keeps both', (await names(p)).filter((x) => x.includes('other copy')).length, 1); is('and both devices agree', await names(q), await names(p));
+      is('exactly', await q.evaluate(() => JSON.stringify(Store.live().map((x) => [x.id, x.root]))), await p.evaluate(() => JSON.stringify(Store.live().map((x) => [x.id, x.root]))));
+      // deleting travels too
+      await p.evaluate(() => { Store.remove(Store.live().find((x) => x.root.t === 'Open a small bakery').id); return Sync.run(); }); await q.evaluate(() => Sync.run()); is('a delete reaches the other device', (await names(q)).includes('Open a small bakery'), false);
+      // access runs out
+      await p.evaluate(() => { sessionStorage.clear(); }); await p.reload(); await wait(p, 900); is('asks for a tap', [await p.evaluate(() => Sync.state), await p.locator('#app.nudge').count()], ['tap', 1]); await act(p, 'menu').tap(); await wait(p, 350); await act(p, 'gnow').tap(); await wait(p, 400); await act(p, 'glink').tap(); await wait(p, 1200); is('and carries on', await p.evaluate(() => Sync.state), 'on');
+      await act(p, 'menu').tap(); await wait(p, 350); await shot(p, 'menu-google'); await act(p, 'goff').tap(); await wait(p, 300); is('disconnecting keeps the plans', [await p.evaluate(() => Sync.state), (await names(p)).length], ['off', 3]);
+    },
+    async 'files'() { const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8'), list = eval(/SHELL = (\[.*?\])/s.exec(sw)[1]); is('every offline file exists', list.filter((f) => !fs.existsSync(path.join(SITE, f))), []); },
+  };
+  const only = process.argv[2];
+  await Promise.all(Object.entries(parts).filter(([n]) => !only || n.includes(only)).map(([n, f]) => f().catch((e) => { failed++; console.log('FAIL ' + n + ': ' + String(e.stack).slice(0, 700)); })));
+  is('no errors in the page', errors, []); is('no other site contacted, apart from Google when asked', outside.filter((u) => !/^https:\/\/(accounts\.google|www\.googleapis)\.com\//.test(u)), []);
+  console.log(passed + ' passed, ' + failed + ' failed'); await b.close(); server.close(); process.exit(failed ? 1 : 0);
+})();
