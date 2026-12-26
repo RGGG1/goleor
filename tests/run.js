@@ -36,16 +36,21 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
     if (drive) { await c.route('**/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.GOLEOR={googleClientId:'test'}" })); await c.route('https://accounts.google.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: GSI })); await c.route('https://www.googleapis.com/**', drive.handle); }
     if (before) await c.addInitScript(before);
     const p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); p.on('console', (m) => { if (m.type() === 'error' && !/401|503|ERR_INTERNET|ERR_FAILED|Failed to load/.test(m.text())) errors.push(m.text()); }); p.on('request', (q) => { if (!q.url().startsWith(base) && !/^(blob|data):/.test(q.url())) outside.push(q.url()); });
-    await p.goto(base); await wait(p, 900); return p;
+    await p.goto(base); await wait(p, 900); if (await p.locator('.film').count()) await p.locator('.shut').tap().catch(() => p.locator('.shut').click()); await wait(p, 300); return p;
   }
   const shot = (p, n) => (SHOTS ? p.screenshot({ path: path.join(SHOTS, n + '.png') }) : 0);
-  const write = async (p, square, text) => { await L(p, 'Write in square ' + square).tap(); await p.keyboard.type(text); await p.keyboard.press('Escape'); };
 
   const parts = {
+    async 'first visit'() {
+      const c = await b.newContext(phone), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); await p.goto(base); await wait(p, 900); is('explainer opens by itself', await p.locator('.film').count(), 1); await wait(p, 7000); await shot(p, 'intro');
+      await act(p, 'begin').tap(); await wait(p, 500); await p.keyboard.type('More time outside'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await wait(p, 300); await shot(p, 'first-plan'); is('first plan', [(await words(p))[0], await mid(p)], ['Health', 'More time outside']);
+      is('the samples step aside', await p.evaluate(() => Store.live().length), 1); await p.reload(); await wait(p, 900); is('explainer shows once', [await p.locator('.film').count(), await mid(p)], [0, 'More time outside']);
+      await act(p, 'look').tap(); await wait(p, 500); const seen = []; for (const k of await p.$$eval('.lk[data-v]', (x) => x.map((e) => e.dataset.v))) { const ok = await p.evaluate((n) => Promise.all(['art/' + n + '.jpg', 'art/t-' + n + '.jpg', ...(n === 'aran' || n === 'washi' ? [] : ['art/' + n + 'w.jpg'])].map((u) => fetch(u).then((r) => r.ok))).then((x) => x.every(Boolean)), k); if (!ok) seen.push(k); } is('every scene has its pictures', seen, []); await shot(p, 'look');
+    },
     async 'saving on this device'() {
       const p = await open(); await act(p, 'menu').tap(); await wait(p, 400); await shot(p, 'menu'); is('no Google button without an ID', await act(p, 'google').count(), 0); await act(p, 'new').tap(); await wait(p, 300);
-      await p.keyboard.type('Learn the fiddle'); await p.keyboard.press('Enter'); await p.keyboard.type('Find a teacher'); await p.keyboard.press('Enter'); await p.reload(); await wait(p, 900);
-      is('kept after closing', (await words(p)).filter((x) => x !== '+'), ['Find a teacher', 'Learn the fiddle']);
+      await p.keyboard.type('Learn the fiddle'); await p.keyboard.press('Enter'); await p.keyboard.type('Find a teacher'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await p.reload(); await wait(p, 900);
+      is('kept after closing', [(await words(p))[0], await mid(p)], ['Find a teacher', 'Learn the fiddle']);
       const q = await p.context().newPage(); await q.goto(base); await wait(q, 700); await L(q, 'Tick Find a teacher').tap(); await wait(p, 300); is('a second tab stays in step', await L(p, 'Untick Find a teacher').count(), 1);
       await L(p, 'Open Find a teacher').tap(); await wait(p); await act(p, 'look').tap(); await wait(p, 300); await p.locator('#photo').setInputFiles(path.join(SITE, 'art', 'nightw.jpg')); await wait(p, 900); await p.reload(); await wait(p, 1000);
       is('photo kept', await p.$eval('.scene', (e) => e.style.backgroundImage.slice(5, 10)), 'blob:');

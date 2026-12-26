@@ -2,7 +2,7 @@
 const Store = (() => {
   const KEY = 'goleor-1', DAY = 864e5, plans = new Map();
   let pristine = true, synced = {}, failed = false, onChange = () => {}, onTouch = () => {}, onFail = () => {}, fetchPhoto = async () => null;
-  const prefs = { who: '', style: 'ie', cur: null, seen: false };
+  const prefs = { who: '', cur: null, seen: false, intro: false };
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const bornAt = (id) => parseInt(id.slice(1, -5), 36) || 0;
@@ -59,7 +59,8 @@ const Store = (() => {
     p.at = Math.max(Date.now(), p.at + 1); persist(); onTouch();
   }
   function keep() { if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); }
-  function add(root) { const id = newId(); plans.set(id, { id, made: Date.now(), at: 0, root }); touch(id); return id; }
+  // The samples are only there to look at: starting a plan of your own clears them, unless you have changed one.
+  function add(root) { if (pristine) { plans.clear(); pristine = false; keep(); } const id = newId(); plans.set(id, { id, made: Date.now(), at: 0, root }); touch(id); return id; }
   function remove(id) { const p = plans.get(id); if (p) { p.del = true; touch(id); } }
   function restore(id) { const p = plans.get(id); if (p && p.root) { p.del = false; touch(id); } }
 
