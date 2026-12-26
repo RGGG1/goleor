@@ -10,17 +10,9 @@ const Site = (() => {
   function depth(n, back) { want = n; step = back; if (!queued) { queued = true; queueMicrotask(level); } }
   addEventListener('popstate', () => {
     if (pending) { pending = false; level(); return; }
-    for (let i = 0; want > have() && i < 300; i++) step();
+    for (let was = Infinity; want > have() && want < was;) { was = want; step(); } // some steps finish after an animation and settle then
     level();
   });
-
-  // ---------- keep what is being typed above the on-screen keyboard ----------
-  const vv = window.visualViewport;
-  function lift() {
-    const app = document.getElementById('app'), a = document.activeElement; app.style.transform = ''; if (!vv || !a || !a.matches('textarea,input:not([type=file])')) return;
-    const box = (a.closest('.cell') || a).getBoundingClientRect(), over = box.bottom + 10 - (vv.offsetTop + vv.height); if (over > 0 && innerHeight - vv.height > 80) app.style.transform = 'translateY(' + -Math.round(Math.min(over, box.top - vv.offsetTop)) + 'px)';
-  }
-  if (vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); addEventListener('focusin', lift); addEventListener('focusout', () => setTimeout(lift, 60)); }
 
   // ---------- home screen and offline ----------
   let ask = null; const ios = /iphone|ipad/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1), home = matchMedia('(display-mode:standalone)').matches || navigator.standalone === true;

@@ -68,6 +68,13 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       await p.goForward(); await wait(p); is('forward does no harm', [await mid(p), await p.evaluate(() => (history.state || { d: 0 }).d)], ['A calmer, stronger year', 0]);
       await act(p, 'menu').tap(); await wait(p, 350); await act(p, 'list').tap(); await wait(p, 400); await p.goBack(); await wait(p, 500); is('back leaves My plans', await p.locator('#shelf').isHidden(), true);
     },
+    async 'zoom and back'() {
+      const p = await open(), d = () => p.evaluate(() => (history.state || { d: 0 }).d); await act(p, 'zoom').tap(); await wait(p, 900); is('zoomed out', [await p.locator('#mega').isVisible(), await d()], [true, 1]); await shot(p, 'zoom1'); await act(p, 'zoom').tap(); await wait(p, 900); await shot(p, 'zoom2');
+      const b2 = await p.locator('#mega').boundingBox(); await p.touchscreen.tap(b2.x + b2.width * 0.17, b2.y + b2.height * 0.17); await wait(p, 900); const m = await mid(p); is('a tap opens a card', typeof m, 'string');
+      await p.goBack(); await wait(p, 900); is('back returns to all cards', await p.locator('#mega').isVisible(), true); await p.goBack(); await wait(p, 1200); is('then to the home card', [await p.locator('.lay').count(), await mid(p), await d()], [1, 'A calmer, stronger year', 0]);
+      await act(p, 'menu').tap(); await wait(p, 350); await p.locator('[data-act="sethome"][data-v="2"]').tap(); await wait(p, 900); is('home set to 81 cards leaves on back', await d(), 0); await p.reload(); await wait(p, 900); is('and stays after closing', [await p.locator('#mega').isVisible(), await d()], [true, 0]);
+      await act(p, 'share').tap(); await wait(p, 1500); is('the wide view can be shared', await p.evaluate(() => { const g = document.getElementById('card').getContext('2d').getImageData(300, 300, 1, 1).data; return g[3]; }), 255); await shot(p, 'zoom-share'); await p.goBack(); await wait(p, 400); is('back closes sharing', [await p.locator('.sheet').count(), await d()], [0, 0]);
+    },
     async 'sharing'() {
       const p = await open(null, phone, () => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = { active: navigator.userActivation.isActive, file: d.files[0].name, type: d.files[0].type, big: d.files[0].size > 50000, text: d.text }; }; });
       await act(p, 'share').tap(); await wait(p, 900); await p.locator('#who').fill('Niamh'); await wait(p, 900); await shot(p, 'share'); await act(p, 'send').tap(); await wait(p, 300);

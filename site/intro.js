@@ -1,81 +1,93 @@
-// The short film shown on a first visit: one word, eight around it, and each of those opening into its own card, again and again.
+// The first-visit film, about a minute long: a camera trips through a year, a week, the shopping and the gym, dives into squares that hold
+// cards of their own, then pulls back until everything is one picture. Drawn on a canvas, so there is no video file to load.
 const Intro = (() => {
-  const LENGTH = 17.5;
-  const CAPTIONS = [[0, 'Start with one thing you want.'], [2.5, 'Put eight things around it.'], [6.4, 'Each one opens into its own card.'], [10.8, 'And again, as deep as you like.'], [14, 'Tick things off and watch your life fill up.']];
-  // word, scene, the eight words inside it
-  const AREAS = [
-    ['Health', 'savanna', 'Run 5k|Sleep by 11|Cook more|Dentist|Stretch|Swim|Less sugar|Walk'],
-    ['Travel', 'santorini', 'See Japan|Night train|Pack light|New sea|Kerry Way|Learn Greek|Take Mum|Print photos'],
-    ['Home', 'aurora', 'Fix gate|Potatoes|Own less|Paint hall|Flowers|Lamp|Shelves|Stove'],
-    ['Money', 'gold', 'Save 5,000|Clear card|Pension|Sell bike|Budget|Will|No-spend May|Raise'],
-    ['People', 'cafe', 'Call Mum|Date night|Letters|Neighbours|Family photo|Host dinner|Forgive|Volunteer'],
-    ['Mind', 'ink', 'Read 12|Journal|Say no|Meditate|Phone away|Slow Sunday|Therapy|Rest'],
-    ['Work', 'newyork', 'Side project|Mentor|Two talks|Holidays|Finish by 5|Delegate|New role|Thank you'],
-    ['Play', 'havana', 'Surf|Five songs|Quilt|Games night|Fly a kite|Dance|Paint|Ten recipes'],
-  ];
-  const clamp = (x) => Math.max(0, Math.min(1, x)), part = (t, a, b) => clamp((t - a) / (b - a));
-  const soft = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2), out = (x) => 1 - Math.pow(1 - x, 3);
-  const pop = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2));
-  const SPOTS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  const LENGTH = 57;
+  const clamp = (x) => Math.max(0, Math.min(1, x)), part = (t, a, b) => clamp((t - a) / (b - a)), ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const pop = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2));
+  const SPOTS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]], PITCH = 1.05, NEAR = 0.92;
 
-  // o: canvas, year, scenes {key: {k: centre colour, d: dark, c: ground colour}}, order [scene keys], big (picture for the first card), small(key) => address, still, onCaption, onEnd
+  // name, picture, words, when the words arrive, when each is ticked (0: never), cards inside: {square: card}
+  const jam = { name: 'Leg day', scene: 'spray', words: 'Squats 5 x 5|Lunges|Leg press|Calf raises|Stretch|Wobble home|Protein|Brag a little', in: 33, ticks: [34, 34.25, 34.5, 34.75, 35, 35.25, 35.5, 35.75] };
+  const japan = { name: 'See Japan', scene: 'miya', words: 'Book flights|Learn 100 words|Ryokan|Ramen tour|Rail pass|Bow politely|Mount Fuji|Bring back tea', in: 12.2, ticks: [13.1, 13.4, 0, 13.7, 14, 14.3, 0, 0] };
+  const travel = { name: 'Travel', scene: 'santorini', words: 'Walk the Kerry Way|See Japan|Swim in a new sea|Night train|Pack light|Learn Greek|Take Mum|Print photos', in: 8.2, ticks: [9.3, 0, 9.6, 0, 9.9, 0, 0, 0], inside: { 1: japan } };
+  const CARDS = [
+    { at: [0, 0], scene: 'hills', words: 'Health|Travel|Home|Money|People|Mind|Work|Play', in: 2.6, gap: 0.32, ticks: [0, 0, 0, 0, 0, 0, 0, 0], inside: { 1: travel } },
+    { at: [1, 0], name: 'My week', scene: 'cafe', words: 'Monday: gym|Tuesday: write|Wednesday: Mum|Thursday: gym|Friday: finish at 4|Saturday: market|Sunday: nothing|One brave thing', in: 17.4, ticks: [18.8, 19.1, 19.4, 19.7, 20, 20.3, 0, 20.8] },
+    { at: [1, 1], name: 'Groceries', scene: 'shapes', words: 'Eggs|Sourdough|Tomatoes|Coffee|Lemons|Good butter|Basil|Something fun', in: 23.2, ticks: [24.3, 24.55, 24.8, 25.05, 25.3, 25.55, 25.8, 26.3] },
+    { at: [0, 1], name: 'Gym plan', scene: 'riot', words: 'Push day|Leg day|Pull day|Run 5k|Rest (really)|Swim|Core|New trainers', in: 29.2, ticks: [30.4, 0, 30.7, 31, 0, 0, 31.3, 0], inside: { 1: jam } },
+    { at: [-1, 1], name: 'Big trip', scene: 'cappadocia', words: 'Balloon ride|Passports|Sun cream|Bazaar|One bag|Cave hotel|Turkish tea|Postcards', in: 37.4, ticks: [38, 38.2, 0, 38.4, 0, 0, 38.6, 0] },
+    { at: [-1, 0], name: 'Move house', scene: 'newyork', words: 'Boxes|Keys|Paint|Wifi|Neighbours|Big plant|Sofa up stairs|Pizza on floor', in: 39.4, ticks: [40, 40.2, 0, 40.4, 0, 40.6, 0, 40.7] },
+    { at: [-1, -1], name: 'Party', scene: 'izakaya', words: 'Lanterns|Playlist|Noodles|Invite all|Karaoke|Cake|Fairy lights|Sleep in', in: 41.4, ticks: [42, 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 0] },
+    { at: [0, -1], name: 'Start a band', scene: 'neon', words: 'Name|Drummer|Three chords|First gig|Van|Stickers|Album|World tour', in: 42, ticks: [43, 43, 0, 43, 0, 43, 0, 0] },
+    { at: [1, -1], name: 'Garden', scene: 'terraces', words: 'Seeds|Compost|Potatoes|Bees|Wellies|Shed|Hammock|Sunflowers', in: 42, ticks: [0, 43, 43, 43, 0, 0, 0, 43] },
+  ];
+  // time, card (or cards within cards), how far the camera hops back on the way there, tilt on arrival
+  const inner = (c, i) => { const p = i < 4 ? i : i + 1; return { x: c.x + (p % 3 - 1) / 3 / c.z, y: c.y + (Math.floor(p / 3) - 1) / 3 / c.z, z: c.z * 3 }; };
+  const whole = (x, y) => ({ x: x * PITCH, y: y * PITCH, z: 1 }), year = whole(0, 0), trip = inner(year, 1), jpn = inner(trip, 1), gym = whole(0, 1);
+  const SHOTS = [[0, 0, year, 0, 0], [6.2, 8.2, trip, 0, 2.5], [10.6, 12.3, jpn, 0, -2.5], [15, 17.3, whole(1, 0), 0, 1.5], [21.4, 23.2, whole(1, 1), 1.0, -3], [27.4, 29.2, gym, 1.1, 3], [32, 33.4, inner(gym, 1), 0, -4], [36, 37.5, whole(-1, 1), 0, 2.5], [38.8, 39.9, whole(-1, 0), 0.8, -3], [40.9, 42, whole(-1, -1), 0.8, 3], [43, 50, { x: 0, y: 0, z: 1 / 25 }, 0, 0]];
+  const CAPTIONS = [[0, 'Plan your {year}'], [6.4, 'Tap a square and it opens'], [10.8, 'As deep as you like'], [15.4, 'Plan your week'], [21.6, 'Do the shopping'], [27.6, 'Smash your gym plan'], [32.2, 'Even leg day'], [36.2, 'Trips'], [39, 'House moves'], [41, 'Parties'], [43.4, 'Your whole life, one square at a time'], [51, '']];
+  const STILLS = [5.8, 10.4, 14.8, 21.2, 27, 31.9, 45.4, LENGTH];
+
+  function camera(t) {
+    let at = SHOTS[0][2], tilt = 0, c = { ...at, r: 0 };
+    for (const [a, b, to, hop, r] of SHOTS) {
+      if (t < a) break; const q = b > a ? ease(part(t, a, b)) : 1, z = at.z * Math.pow(to.z / at.z, q) * Math.pow(0.42, hop * Math.sin(q * Math.PI)), flat = at.z * Math.pow(to.z / at.z, q), big = Math.abs(Math.log(to.z / at.z)) > 0.2, u = big ? (1 / at.z - 1 / flat) / (1 / at.z - 1 / to.z) : q;
+      c = { x: at.x + (to.x - at.x) * u, y: at.y + (to.y - at.y) * u, z, r: tilt + (r - tilt) * q + Math.sin(q * Math.PI) * (hop ? 5 : big && to.z < 0.1 ? -9 : 3) * (r < 0 ? -1 : 1) };
+      if (q >= 1) { at = to; tilt = r; }
+    }
+    return { x: c.x, y: c.y, z: c.z * (1 + 0.012 * Math.sin(t * 0.9)), r: c.r + 0.5 * Math.sin(t * 0.7) };
+  }
+
+  // o: canvas, year, site, name, mark (address of the logo), scenes {key: {k: centre colour, d: dark, c: ground colour}}, order [scene keys], big(key), small(key), still, onCaption, onEnd
   function start(o) {
-    const g = o.canvas.getContext('2d'), pics = new Map(); let W = 0, H = 0, raf = 0, t0 = 0, now = 0, said = '', ended = false, stopped = false;
-    const load = (k, u) => { if (!pics.has(k)) { const i = new Image(); i.src = u; pics.set(k, i); } };
-    load('*', o.big); AREAS.forEach((a) => load(a[1], o.small(a[1]))); o.order.forEach((k) => load(k, o.small(k)));
-    const sceneAt = (x, y) => { if (!x && !y) return 'hills'; if (Math.abs(x) < 2 && Math.abs(y) < 2) return AREAS[SPOTS.findIndex((s) => s[0] === x && s[1] === y)][1]; return o.order[(((x * 7 + y * 11) % o.order.length) + o.order.length) % o.order.length]; };
-    function size() { const r = Math.min(3, devicePixelRatio || 1); W = o.canvas.clientWidth; H = o.canvas.clientHeight; o.canvas.width = W * r; o.canvas.height = H * r; g.setTransform(r, 0, 0, r, 0, 0); }
-    const box = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 3, h / 3)); };
-    function picture(key, x, y, w, h) {
-      const p = pics.get(key), i = p && p.complete && p.naturalWidth ? p : pics.get(key === '*' ? 'hills' : key); if (!i || !i.complete || !i.naturalWidth) return;
-      const k = Math.max(w / i.naturalWidth, h / i.naturalHeight), sw = w / k, sh = h / k; g.drawImage(i, (i.naturalWidth - sw) / 2, (i.naturalHeight - sh) * 0.6, sw, sh, x, y, w, h);
+    const g = o.canvas.getContext('2d'); let W = 0, H = 0, raf = 0, t0 = 0, now = 0, said = null, ended = false, stopped = false;
+    CARDS[0].name = o.year;
+    const all = []; (function walk(l) { l.forEach((c) => { all.push(c); c.list = c.words.split('|'); if (c.inside) walk(Object.values(c.inside)); }); })(CARDS);
+    all.forEach((c) => Cards.pic(o.small(c.scene))); o.order.forEach((k) => Cards.pic(o.small(k))); Cards.pic(o.big('hills')); let fetched = 0; // the big pictures follow, one by one, before they are needed
+    const scatter = (x, y) => { const h = Math.imul(x * 374761393 + y * 668265263 ^ 0x5bd1e995, 1274126177); return o.order[((h ^ h >>> 15) >>> 0) % o.order.length]; };
+    const lookOf = (k) => { const s = o.scenes[k]; return { ground: s.c, mid: s.k, dark: s.d, big: o.big(k), small: o.small(k), lo: 0.62, fam: 'Alegreya' }; };
+    function size() { const r = Math.min(2.5, devicePixelRatio || 1); W = o.canvas.clientWidth; H = o.canvas.clientHeight; o.canvas.width = Math.round(W * r); o.canvas.height = Math.round(H * r); g.setTransform(r, 0, 0, r, 0, 0); return r; }
+    let R = size(), mark = null;
+    ['600 40px "Caveat"', '700 40px "Comfortaa"', '500 40px "Alegreya"', '700 40px "Alegreya"'].forEach((f) => document.fonts.load(f));
+    // The logo draws itself: lines are traced, solid parts follow. To change the logo, change the file.
+    fetch(o.mark).then((r) => r.text()).then((x) => { const d = new DOMParser().parseFromString(x, 'image/svg+xml').documentElement, [vx, vy, vw, vh] = d.getAttribute('viewBox').split(/[ ,]+/).map(Number); mark = { vx, vy, vw, vh, parts: [...d.querySelectorAll('path')].map((p) => ({ p: new Path2D(p.getAttribute('d')), line: +p.getAttribute('stroke-width') || 0, long: p.getTotalLength() })) }; }).catch(() => {});
+    function card(c, x, y, w, h, a, t) {
+      const m = Math.hypot(W, H) / 2; if (x > W / 2 + m || y > H / 2 + m || x + w < W / 2 - m || y + h < H / 2 - m) return;
+      const typed = c === CARDS[0] && t < 2.2 ? c.name.slice(0, Math.ceil(part(t, 0.7, 1.7) * c.name.length)) + (Math.floor(t * 2.6) % 2 ? '' : '|') : c.name;
+      Cards.draw(g, { ...lookOf(c.scene), x, y, w, h, a, name: typed, soft: w > 180, thin: clamp(1 - w / 170) * 0.8, cells: c.list.map((s, i) => { const k = c.ticks[i] ? pop(part(t, c.ticks[i], c.ticks[i] + 0.35)) : t > 45 && i % 3 !== 1 ? pop(part(t, 45 + i * 0.1, 45.5 + i * 0.1)) : 0; return { t: s, v: pop(part(t, c.in + i * (c.gap || 0.13), c.in + 0.45 + i * (c.gap || 0.13))), f: Math.min(1, k), k }; }) });
+      if (c.inside) for (const [i, k] of Object.entries(c.inside)) { const cw = w / 3, q = +i < 4 ? +i : +i + 1, see = part(cw, W * 0.42, W * 0.72); if (see > 0 && t >= c.in + 0.6) card({ ...k, in: Math.min(k.in, t > 14.9 && k === japan ? 0 : k.in) }, x + (q % 3) * cw + w * 0.008, y + Math.floor(q / 3) * h / 3 + h * 0.008, cw - w * 0.016, h / 3 - h * 0.016, a * see, t); }
     }
-    function word(text, x, y, w, size, ink, bold) {
-      if (size < 4) return; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const f = () => { g.font = (bold ? 700 : 500) + ' ' + size + 'px "Alegreya", Georgia, serif'; }; f();
-      const ls = g.measureText(text).width > w && text.includes(' ') ? [text.slice(0, text.lastIndexOf(' ')), text.slice(text.lastIndexOf(' ') + 1)] : [text], m = Math.max(...ls.map((l) => g.measureText(l).width)); if (m > w) { size *= w / m; f(); }
-      ls.forEach((l, i) => g.fillText(l, x, y + (i - (ls.length - 1) / 2) * size * 1.08));
-    }
-    // One card. show(i) is how far each outer square has arrived; tick(i) how far it is ticked.
-    function card(key, name, words, x, y, w, h, a, show, tick) {
-      if (a <= 0 || x > W || y > H || x + w < 0 || y + h < 0) return;
-      const s = o.scenes[key], dark = s.d, veil = dark ? '9,21,37' : '251,248,239', ink = dark ? '#fdf4de' : '#1d2f27', gap = w * 0.01, cw = (w - 4 * gap) / 3, ch = (h - 4 * gap) / 3;
-      g.save(); g.globalAlpha = a; box(x, y, w, h, w * 0.035); g.clip(); g.fillStyle = s.c; g.fillRect(x, y, w, h); picture(name === o.year ? '*' : key, x, y, w, h);
-      for (let i = 0; i < 9; i++) {
-        const j = i < 4 ? i : i - 1, mid = i === 4, v = mid ? 1 : show(j); if (v <= 0) continue;
-        const cx = x + gap + (i % 3) * (cw + gap) + cw / 2, cy = y + gap + Math.floor(i / 3) * (ch + gap) + ch / 2, z = mid ? 1 : 0.6 + 0.4 * v, k = mid ? 0 : tick(j);
-        g.globalAlpha = a * Math.min(1, v); box(cx - cw * z / 2, cy - ch * z / 2, cw * z, ch * z, w * 0.014); g.fillStyle = mid ? s.k : 'rgba(' + veil + ',' + (0.76 - 0.34 * k) * (1 - 0.72 * far) + ')'; g.fill();
-        if (cw > 11) word(mid ? name : words[j] || '', cx, cy, cw * 0.86, Math.min(cw * (mid ? 0.23 : 0.18), ch * 0.26) * z, mid ? '#fff8ea' : ink, mid);
-        if (k > 0) { const r = Math.max(1.6, Math.min(cw, ch) * 0.13) * pop(k), px = cx + cw / 2 - Math.max(3, cw * 0.17), py = cy - ch / 2 + Math.max(3, cw * 0.17); g.beginPath(); g.arc(px, py, r, 0, 7); g.fillStyle = '#2f8a4e'; g.fill(); g.lineWidth = r * 0.22; g.strokeStyle = '#fff'; g.stroke(); if (r > 3) { g.beginPath(); g.moveTo(px - r * 0.45, py); g.lineTo(px - r * 0.1, py + r * 0.38); g.lineTo(px + r * 0.48, py - r * 0.35); g.stroke(); } }
-      }
-      g.restore();
-    }
-    let far = 0; // how far the picture has pulled back: the mist thins so the scenes show
-    const all = () => 1;
     function draw(t) {
-      g.globalAlpha = 1; g.clearRect(0, 0, W, H);
-      const one = soft(part(t, 6.6, 9.6)), two = soft(part(t, 10.8, 13.8)), z = Math.pow(1 / 3.12, one) * Math.pow(1 / 3, two), w = W * z, h = H * z, X = W / 2, Y = H / 2, pad = 1.035; far = two;
-      const place = (gx, gy, k) => [X + gx * w * pad - w * k / 2, Y + gy * h * pad - h * k / 2, w * k, h * k];
-      const near = (gx, gy) => Math.max(Math.abs(gx), Math.abs(gy)), wave = (gx, gy) => 14 + Math.hypot(gx, gy) * 0.3;
-      if (two > 0) for (let gy = -4; gy <= 4; gy++) for (let gx = -4; gx <= 4; gx++) {
-        const d = near(gx, gy); if (d < 2) continue; const q = out(part(two, 0.04 * d, 0.7 + 0.075 * d)), fx = gx / 3 + (gx - gx / 3) * q, fy = gy / 3 + (gy - gy / 3) * q;
-        card(sceneAt(gx, gy), '', [], ...place(fx, fy, 0.34 + 0.66 * q), Math.min(1, q * 2.2), all, (i) => part(t, wave(gx, gy) + i * 0.05, wave(gx, gy) + 0.4 + i * 0.05) * ((i * 5 + gx * 3 + gy + 40) % 8 < 5));
+      g.setTransform(R, 0, 0, R, 0, 0); g.globalAlpha = 1; g.fillStyle = '#e4eadb'; g.fillRect(0, 0, W, H);
+      const c = camera(t), w = W * NEAR * c.z, h = H * NEAR * c.z; g.save(); g.translate(W / 2, H / 2); g.rotate(c.r * Math.PI / 180); g.translate(-W / 2, -H / 2);
+      const X = (x) => W / 2 + (x - c.x) * W * NEAR * c.z, Y = (y) => H / 2 + (y - c.y) * H * NEAR * c.z, reach = Math.min(16, Math.ceil(0.62 * Math.hypot(1, Math.max(W, H) / Math.min(W, H) * 0.35) / (c.z * NEAR * PITCH) + 0.6)), cx = Math.round(c.x / PITCH), cy = Math.round(c.y / PITCH);
+      const outer = part(t, 0.2, 1.6); // the neighbours, soft at first
+      for (let gy = cy - reach; gy <= cy + reach; gy++) for (let gx = cx - reach; gx <= cx + reach; gx++) {
+        const k = CARDS.find((q) => q.at[0] === gx && q.at[1] === gy), x = X(gx * PITCH) - w / 2, y = Y(gy * PITCH) - h / 2; if (k && (k !== CARDS[0])) { card(k, x, y, w, h, outer, t); continue; } if (k) continue;
+        const key = scatter(gx, gy), d = Math.hypot(gx, gy), lit = part(t, 44.5 + d * 0.22, 45.3 + d * 0.22);
+        Cards.draw(g, { ...lookOf(key), x, y, w, h, a: outer, name: '', thin: 0.8, cells: Array.from({ length: 8 }, (_, i) => ({ t: '', f: (i * 5 + gx * 3 + gy + 400) % 8 < 5 ? lit : 0, k: (i * 5 + gx * 3 + gy + 400) % 8 < 5 ? lit : 0 })) });
       }
-      if (one > 0) SPOTS.forEach(([gx, gy], n) => {
-        const q = out(part(one, 0.03 * n, 0.72 + 0.035 * n)), A = AREAS[n];
-        card(A[1], A[0], A[2].split('|'), ...place(gx / 3 + gx * (2 / 3) * q, gy / 3 + gy * (2 / 3) * q, 0.33 + 0.67 * q), Math.min(1, q * 3), (i) => part(q, 0.45 + i * 0.05, 0.7 + i * 0.05), (i) => part(t, wave(gx, gy) + i * 0.07, wave(gx, gy) + 0.4 + i * 0.07) * ((i * 3 + n) % 8 < 5));
-      });
-      const typed = o.year.slice(0, Math.ceil(part(t, 0.7, 1.7) * o.year.length));
-      card('hills', o.year, AREAS.map((a) => a[0]), ...place(0, 0, 1), 1, (i) => pop(part(t, 2.6 + i * 0.4, 3.1 + i * 0.4)), (i) => part(t, 14 + i * 0.07, 14.4 + i * 0.07) * (i % 3 !== 1));
-      if (t < 1.7) { const cw = W / 3, ch = H / 3; g.fillStyle = o.scenes.hills.k; g.fillRect(cw * 1.05, ch * 1.05, cw * 0.9, ch * 0.9); word(typed + (Math.floor(t * 2.4) % 2 ? '' : '|'), X, Y, cw * 0.86, Math.min(cw * 0.23, ch * 0.26), '#fff8ea', true); }
-      const c = CAPTIONS.filter((x) => t >= x[0]).pop()[1]; if (c !== said) { said = c; o.onCaption(c); }
+      card(CARDS[0], X(0) - w / 2, Y(0) - h / 2, w, h, 1, t); g.restore();
+      if (t > 49.6) ending(t);
+      const s = CAPTIONS.filter((q) => t >= q[0]).pop()[1].replace('{year}', o.year); if (s !== said) { said = s; o.onCaption(s); }
       if (t >= LENGTH && !ended) { ended = true; o.onEnd(); }
     }
-    const STILLS = [2.4, 6.2, 10.4, 13.9, LENGTH]; // for people who ask for less motion: five pictures, no movement
-    function frame(ts) { if (stopped) return; if (!t0) t0 = ts; now = (ts - t0) / 1000; if (W !== o.canvas.clientWidth || H !== o.canvas.clientHeight) size(); draw(o.still ? STILLS[Math.min(4, Math.floor(now / 2.6))] : Math.min(now, LENGTH)); if (!ended) raf = requestAnimationFrame(frame); }
-    function again() { if (stopped) return; size(); draw(o.still ? LENGTH : Math.min(now, LENGTH)); }
-    size(); raf = requestAnimationFrame(frame); addEventListener('resize', again);
-    return { stop() { stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', again); }, seek(t) { cancelAnimationFrame(raf); now = t; draw(t); } };
+    function ending(t) {
+      g.globalAlpha = 0.68 * ease(part(t, 49.6, 51)); g.fillStyle = '#10261d'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+      const s = Math.min(W * 0.215, H * 0.24), y = H * 0.6, size_ = Math.min(W * 0.46, H * 0.4);
+      if (mark) { const q = ease(part(t, 50, 52)), z = size_ / mark.vh; g.save(); g.translate(W / 2 - mark.vw * z / 2, y - s * 0.62 - size_); g.scale(z, z); g.translate(-mark.vx, -mark.vy); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#7ddba2'; mark.parts.forEach((p) => { if (p.line) { if (q <= 0) return; g.lineWidth = p.line; g.setLineDash([p.long * q, p.long * 2]); g.stroke(p.p); g.setLineDash([]); } else { g.globalAlpha = part(t, 51.6, 52.2); g.fill(p.p); g.globalAlpha = 1; } }); g.restore(); } g.textBaseline = 'middle'; g.textAlign = 'left'; const font = '700 ' + s + 'px "Comfortaa", sans-serif'; g.font = font; let x = (W - g.measureText(o.site).width) / 2;
+      [...o.site].forEach((l, i) => { const q = pop(part(t, 51.4 + i * 0.14, 52 + i * 0.14)), lw = g.measureText(l).width; if (q > 0) { g.save(); g.globalAlpha = Math.min(1, q); g.translate(x + lw / 2, y - (1 - q) * s * 0.7); g.rotate((1 - q) * (i % 2 ? 0.5 : -0.5)); g.textAlign = 'center'; g.fillStyle = '#fff8ea'; g.fillText(l, 0, 0); g.restore(); } x += lw; });
+      const n = Math.min(W * 0.13, s * 0.68), a = ease(part(t, 52.7, 53.8)); g.globalAlpha = a; g.textAlign = 'center'; g.font = '600 ' + n + 'px "Caveat", cursive'; g.fillStyle = '#ffd98a'; g.fillText(o.name, W / 2, y + s * 0.95 + (1 - a) * 14);
+      for (let i = 0; i < 9; i++) { const q = part(t, 52.4 + i * 0.3, 55.4 + i * 0.3); if (q > 0 && q < 1) { g.globalAlpha = Math.sin(q * Math.PI) * 0.9; g.font = (16 + (i * 7) % 12) + 'px sans-serif'; g.fillText(i === 4 ? '🌈' : '💚', W * (0.12 + 0.095 * i) + Math.sin(q * 5 + i) * 12, H * (0.86 - 0.62 * q)); } } g.globalAlpha = 1;
+    }
+    function frame(ts) {
+      if (stopped) return; if (!t0) t0 = ts; now = (ts - t0) / 1000; if (W !== o.canvas.clientWidth || H !== o.canvas.clientHeight) R = size();
+      if (fetched < all.length && now > fetched * 0.5) Cards.pic(o.big(all[fetched++].scene));
+      draw(o.still ? STILLS[Math.min(STILLS.length - 1, Math.floor(now / 3.5))] : Math.min(now, LENGTH)); if (!ended) raf = requestAnimationFrame(frame);
+    }
+    function again() { if (stopped) return; R = size(); draw(o.still || ended ? LENGTH : Math.min(now, LENGTH)); }
+    raf = requestAnimationFrame(frame); addEventListener('resize', again);
+    return { stop() { stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', again); }, seek(t) { cancelAnimationFrame(raf); stopped = false; now = t; draw(t); } };
   }
   return { start };
 })();
