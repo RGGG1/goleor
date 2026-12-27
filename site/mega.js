@@ -1,6 +1,6 @@
 // The mega grid: a whole plan seen from further out. Pinch, scroll or tap to move through it.
 const Mega = (() => {
-  let o, cv, g, W = 0, H = 0, on = false, id = null, D = 1, lay = null, old = null, mix = 1, cam = { x: 0, y: 0, s: 1 }, move = null, raf = 0, way = 0;
+  let o, cv, g, W = 0, H = 0, on = false, id = null, D = 1, lay = null, old = null, mix = 1, cam = { x: 0, y: 0, s: 1 }, move = null, raf = 0, way = 0, began = false;
   const GAP = 0.012, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2), key = (p) => p.join('.');
   const spot = (k) => { const x = k < 4 ? k : k + 1; return [x % 3, Math.floor(x / 3)]; };
   const third = (r, c, q) => { const gx = r.w * GAP, gy = r.h * GAP, w = (r.w - 2 * gx) / 3, h = (r.h - 2 * gy) / 3; return { x: r.x + c * (w + gx), y: r.y + q * (h + gy), w, h }; };
@@ -78,14 +78,14 @@ const Mega = (() => {
       if (!e.c) { ctx.globalAlpha = a * 0.34; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, cw * 0.022); ctx.fillStyle = '#fbf8ef'; ctx.fill(); ctx.globalAlpha = 1; return; }
       // Up close, a card's share of the picture grows into the whole of it, which is what it shows once open.
       const near = ease(clamp((r.w * view.s / view.w - 0.6) / 0.36, 0, 1)), home = e.from;
-      Cards.draw(ctx, { ...e.c, ...extra, x, y, w: cw, h: ch, a, thin: far, bare: !near, over: near ? at(blend(region(home, look), screen(r), near)) : null });
+      Cards.draw(ctx, { ...e.c, ...extra, x, y, w: cw, h: ch, a, thin: far, label: e.c.only ? clamp((0.95 - r.w * view.s / view.w) / 0.3, 0, 1) * (1 - 0.6 * clamp((cw * W / view.w - 60) / 60, 0, 1)) : clamp((72 - cw * W / view.w) / 24, 0, 1), bare: !near, over: near ? at(blend(region(home, look), screen(r), near)) : null });
     };
     if (old) old.forEach((e, k) => { if (!lay.has(k)) { const to = within(lay, k ? k.split('.').map(Number) : []); one(e, blend(e.r, to, mix), 1 - mix); } });
     [...lay].reverse().forEach(([k, e]) => { let r = e.r, a = 1; if (old) { const was = old.get(k); r = blend(was ? was.r : within(old, k.split('.').map(Number)), r, mix); a = was ? 1 : Math.min(1, mix * 2.4); } one(e, r, a); });
   }
   const blend = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
   function draw() {
-    if (!on) return; const r = Math.min(2.5, devicePixelRatio || 1); if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+    if (!on) return; const r = Math.min(3, devicePixelRatio || 1); if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
     g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); paint(g, W, H, { ...cam, w: W });
   }
   const later = () => { if (!raf) raf = requestAnimationFrame(step); };
@@ -120,14 +120,12 @@ const Mega = (() => {
     return path;
   }
   const show = (path, ms) => fly(path.length ? onto(room(path)) : full(), ms);
-  // From the whole plan, the next level worth stopping at. One that would only change a corner is passed over, straight to everything.
-  function next(d) {
-    const last = deepest(); let row = [o.root(id)];
-    for (let q = 1; q < last; q++) { row = row.flatMap((n) => (n && n.kids ? n.kids.filter(Boolean) : [])); if (q > d && row.filter(has).length * 2 >= row.length) return q; }
-    return last;
-  }
   const goal = () => (move && move.b ? move.b : cam), whole = () => goal().s < 1.02;
-  function out() { if (whole()) { if (D >= deepest()) return false; level(next(D)); return true; } show(around(W / goal().s * 1.15), 620); o.changed(); return true; }
+  function out() { if (whole()) { if (D >= deepest()) return false; level(D + 1); return true; } show(around(W / goal().s * 1.15), 620); o.changed(); return true; }
+  // Where the view is, or is heading, so that zooming in can come back the same way.
+  const state = () => { const c = cam; cam = goal(); const to = whole() ? [] : around(W / cam.s * 0.8); cam = c; return { d: D, to }; };
+  // One step closer, when there is no way back to follow: fold the plan up a level, then open the card in the middle.
+  function into() { if (whole() && D > 1) { level(D - 1); return; } const c = cam; cam = goal(); const e = hit(W / 2, H / 2) || lay.get(''); cam = c; if (e) enter(e); }
 
   // from: the card we are leaving (its picture shrinks into place), or null to fade straight in. to: the group to stop at, or null for the whole plan
   function open(plan, d, from, hold, to) {
@@ -135,7 +133,7 @@ const Mega = (() => {
     if (e) { cam = onto(e.r); if (!hold) show((to || []).slice(0, D - 1), 620); } else cam = full(); draw(); o.changed();
   }
   function close() { on = false; cv.hidden = true; move = null; cancelAnimationFrame(raf); raf = 0; }
-  function level(d, ms = 760) { d = clamp(d, 1, deepest()); if (d === D && Math.abs(cam.s - 1) < 0.01) return; if (d !== D) { old = lay; mix = 0; D = d; lay = layout(D); } fly(full(), ms); o.changed(); }
+  function level(d, ms = 760, to = []) { d = clamp(d, 1, deepest()); if (d === D && !to.length && Math.abs(cam.s - 1) < 0.01) return; if (d !== D) { old = lay; mix = 0; D = d; lay = layout(D); } show(to.slice(0, D - 1), ms); o.changed(); }
   function refresh() { if (!on) return; if (!o.root(id)) return; size(); D = clamp(D, 1, deepest()); lay = layout(D); if (!move) cam = tidy(cam); later(); }
 
   const tidy = (c) => { const s = clamp(c.s, 1, Math.pow(3, D) * 1.05); return { s, x: clamp(c.x, 0, W - W / s), y: clamp(c.y, 0, H - H / s) }; };
@@ -144,11 +142,14 @@ const Mega = (() => {
 
   // Zoom about a point on the screen. Further out than the whole grid opens the next level.
   function zoom(x, y, k) {
+    if (!move && cam.s < 1.02) began = true; else if (cam.s > 1.6) began = false; // set out from the whole plan
     if (move && (move.done || old)) return; if (move) { move = null; old = null; mix = 1; }
     if (Math.abs(k - 1) > 0.002) way = k - 1;
     const s = clamp(cam.s * k, 0.55, Math.pow(3, D) * 1.6), wx = cam.x + x / cam.s, wy = cam.y + y / cam.s; cam = { s, x: wx - x / s, y: wy - y / s };
     if (s <= 1.001) { cam.x = (W - W / s) / 2; cam.y = (H - H / s) / 2; }
-    if (s < 0.74 && k < 1 && D < deepest()) { level(next(D)); return true; }
+    if (s < 0.74 && k < 1 && D < deepest()) { level(D + 1); return true; }
+    // Opening the fingers on the main card folds the plan back up, one level at a time.
+    if (began && k > 1 && s > 1.3 && D > 1) { const e = hit(x, y); if (e && !e.path.length && e.empty == null) { level(D - 1); return true; } }
     later(); return false;
   }
   function pan(dx, dy) { if (move) return; const c = { s: cam.s, x: cam.x - dx / cam.s, y: cam.y - dy / cam.s }, s = c.s; if (s > 1) { c.x = clamp(c.x, 0, W - W / s); c.y = clamp(c.y, 0, H - H / s); cam = c; later(); } }
@@ -161,7 +162,7 @@ const Mega = (() => {
   }
   return {
     init(x) { o = x; cv = x.canvas; g = cv.getContext('2d'); Cards.onPicture(later); }, card: (i, p) => o.card(i, p), hit_: (p) => lay.get(key(p)), open, close, level, refresh, zoom, pan, rest, hit, enter, redraw: later,
-    get on() { return on; }, get depth() { return D; }, get deepest() { return deepest(); }, get moving() { return !!move; }, get whole() { return whole(); }, get last() { return whole() && D >= deepest(); }, out, first: (plan) => { id = plan; return next(0); },
+    get on() { return on; }, get depth() { return D; }, get deepest() { return deepest(); }, get moving() { return !!move; }, get whole() { return whole(); }, get last() { return whole() && D >= deepest(); }, out, into, state,
     // the same view, drawn to fill a picture of another shape
     picture(ctx, w, h, extra) { const k = Math.min(w / W, h / H), v = { s: cam.s * k, w: W * k, x: cam.x - (w / k - W) / 2 / cam.s, y: cam.y - (h / k - H) / 2 / cam.s }; paint(ctx, w, h, v, extra); },
     pictures(extra) { const k = extra; return [...lay.blocks.values()].map((e) => (e.r.w * cam.s * k > 230 ? e.c.big : e.c.small)); },

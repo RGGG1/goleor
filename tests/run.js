@@ -89,10 +89,14 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
         r.root = mk('Top', mk('One', mk('Two', mk('Three', null)))); r.root.look = 'hills'; Store.prefs.intro = 2; Store.prefs.cur = { id: r.id, path: [0, 0, 0] }; Store.touch(r.id); });
       await p.reload(); await wait(p, 900); is('starts on the deepest card', await mid(p), 'Three');
       // the card in the middle of the screen, found by where a tap would land
-      const middle = () => p.evaluate(() => { const c = document.getElementById('mega'), e = Mega.hit(c.clientWidth / 2, c.clientHeight / 2); return [e && e.c.name, document.querySelector('[data-act=zoom]').textContent]; }), got = [];
+      const middle = () => p.evaluate(() => { const c = document.getElementById('mega'), e = Mega.hit(c.clientWidth / 2, c.clientHeight / 2); return [e && e.c.name, Mega.depth, Mega.whole]; }), got = [];
       for (let i = 0; i < 4; i++) { await act(p, 'zoom').tap(); await wait(p, 900); got.push(await middle()); }
-      is('one step out at a time, up to the whole plan', got, [['Three', 'Zoom out'], ['Two', 'Zoom out'], ['One', 'Zoom out'], ['Top', 'Zoom in']]);
-      await act(p, 'zoom').tap(); await wait(p, 1100); is('then back in to the top card', await mid(p), 'Top'); await act(p, 'zoom').tap(); await wait(p, 900); is('from the top, one step shows everything', await middle(), ['Top', 'Zoom in']);
+      is('one step out at a time, up to the whole plan', got, [['Three', 4, false], ['Two', 4, false], ['One', 4, false], ['Top', 4, true]]); is('no further out', await act(p, 'zoom').isDisabled(), true);
+      const back = []; for (let i = 0; i < 3; i++) { await act(p, 'zoomin').tap(); await wait(p, 900); back.push(await middle()); } is('and in again the same way', back, [['One', 4, false], ['Two', 4, false], ['Three', 4, false]]);
+      await act(p, 'zoomin').tap(); await wait(p, 1000); is('to the card it started from', [await mid(p), await act(p, 'zoomin').isDisabled()], ['Three', true]);
+      await act(p, 'home').tap(); await wait(p, 900); const down = [], up = []; for (let i = 0; i < 4; i++) { await act(p, 'zoom').tap(); await wait(p, 900); down.push(await middle()); if (i === 1) await shot(p, 'uneven'); } for (let i = 0; i < 3; i++) { await act(p, 'zoomin').tap(); await wait(p, 900); up.push(await middle()); }
+      is('from the top the main card stays and the squares divide', down, [1, 2, 3, 4].map((d) => ['Top', d, true])); is('and fold up again', up, [3, 2, 1].map((d) => ['Top', d, true])); await act(p, 'zoomin').tap(); await wait(p, 1000); is('into the top card', await mid(p), 'Top');
+      await p.evaluate(() => { Store.prefs.home = 6; Store.persist(); }); await p.reload(); await wait(p, 900); await act(p, 'zoomin').tap(); await wait(p, 900); is('one level too when it opens zoomed out', await middle(), ['Top', 3, true]);
     },
     async 'one picture across a card'() {
       const p = await open(); await p.evaluate(() => { const r = Store.live()[0], strip = (n) => { if (n) { n.look = null; (n.kids || []).forEach(strip); } }; r.root.kids.forEach(strip); r.root.kids[1].look = 'santorini'; Store.touch(r.id); });

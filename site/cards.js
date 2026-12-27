@@ -16,7 +16,7 @@ const Cards = (() => {
     if (memo.size > 4000) memo.clear(); const r = { s, lines }; memo.set(key, r); return r;
   }
   function word(g, text, x, y, cw, ch, fam, bold, ink, grow = 1) {
-    if (!text) return; const f = letter(text, fam, bold, ch / cw), s = f.s * cw / 100 * grow; if (s < 3.4) return;
+    if (!text) return; const f = letter(text, fam, bold, ch / cw), s = f.s * cw / 100 * grow; if (s * g.getTransform().a < 4.2) return;
     g.font = WEIGHT(fam, bold) + ' ' + s + 'px "' + fam + '", Georgia, serif'; g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
     f.lines.forEach((l, i) => g.fillText(l, x, y + (i - (f.lines.length - 1) / 2) * s * LEAD(fam)));
   }
@@ -38,14 +38,14 @@ const Cards = (() => {
     const k = Math.max(r.w / p.naturalWidth, r.h / p.naturalHeight), sw = r.w / k, sh = r.h / k; g.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) * 0.6, sw, sh, r.x, r.y, r.w, r.h);
   }
   /* c: x y w h, a (opacity), big/small (picture addresses), ground, mid (centre colour), dark, lo (mist left on a finished square), fam, name,
-     cells: 8 of null or {t, f: how far done, k: size of the tick 0-1, v: how far the square has arrived}, only (no outer squares), done, hide (no words), soft (mist behind words), thin (0-1, mist thinned),
+     cells: 8 of null or {t, f: how far done, k: size of the tick 0-1, v: how far the square has arrived}, only (no outer squares), done, hide (no words), soft (mist behind words), thin (0-1, mist thinned), label (0-1: how far the name has grown to be read on a small card),
      over (the rectangle its picture fills, if that is more than the card itself), bare (its picture is already there behind it) */
   function draw(g, c) {
     const { x, y, w, h } = c, a = c.a == null ? 1 : c.a; if (a <= 0.01 || w < 1.5) return;
     const veil = c.dark ? '9,21,37' : '251,248,239', ink = c.dark ? '#fdf4de' : '#1d2f27', gap = w * 0.009, gy = h * 0.009, cw = (w - 4 * gap) / 3, ch = (h - 4 * gy) / 3, thin = 1 - 0.7 * (c.thin || 0), dpr = g.getTransform().a;
     g.save(); g.globalAlpha = a; box(g, x, y, w, h, w * 0.022); g.clip(); if (!c.bare) { g.fillStyle = c.ground; g.fillRect(x, y, w, h); spread(g, c, c.over || c); }
     for (let i = 0; i < 9; i++) {
-      const mid = i === 4, n = mid ? null : c.cells && c.cells[kid(i)], v = mid ? 1 : n && n.v != null ? n.v : 1; if (v <= 0 || (!mid && c.only)) continue;
+      const mid = i === 4; if (mid && c.label) continue; const n = mid ? null : c.cells && c.cells[kid(i)], v = mid ? 1 : n && n.v != null ? n.v : 1; if (v <= 0 || (!mid && c.only)) continue;
       const cx = x + gap + (i % 3) * (cw + gap) + cw / 2, cy = y + gy + Math.floor(i / 3) * (ch + gy) + ch / 2, z = 0.6 + 0.4 * v, f = n ? n.f || 0 : 0;
       g.globalAlpha = a * Math.min(1, v); box(g, cx - cw * z / 2, cy - ch * z / 2, cw * z, ch * z, w * 0.01);
       g.fillStyle = mid ? c.mid : 'rgba(' + veil + ',' + (n ? (c.dark ? 0.66 : 0.76) * (c.lo + (1 - c.lo) * (1 - f)) * thin : 0.36 * thin) + ')'; g.fill();
@@ -53,6 +53,10 @@ const Cards = (() => {
       if (t && !mid && c.soft) { g.save(); g.translate(cx, cy); g.scale(cw * 0.62, ch * 0.4); const o = g.createRadialGradient(0, 0, 0, 0, 0, 1); o.addColorStop(0, 'rgba(' + veil + ',.9)'); o.addColorStop(0.46, 'rgba(' + veil + ',.76)'); o.addColorStop(1, 'rgba(' + veil + ',0)'); g.fillStyle = o; g.fillRect(-1, -1, 2, 2); g.restore(); }
       word(g, t, cx, cy, cw, ch, c.fam, mid, mid ? '#fff8ea' : ink, z);
       if (n && n.k > 0) { const r = Math.min(cw, ch) * 0.085; badge(g, cx + cw / 2 - r * 1.75, cy - ch / 2 + r * 1.75, r * n.k, a); }
+    }
+    if (c.label) { // the name goes on last, over its neighbours
+      const lw = cw + (w * 0.92 - cw) * c.label, lh = ch + (h * 0.42 - ch) * c.label, cx = x + w / 2, cy = y + h / 2; g.globalAlpha = a; box(g, cx - lw / 2, cy - lh / 2, lw, lh, w * 0.02); g.fillStyle = c.mid; g.fill();
+      if (!c.hide) word(g, c.name, cx, cy, lw, lh, c.fam, true, '#fff8ea');
     }
     if (c.done) { const r = Math.min(w, h) * 0.07; badge(g, x + w - r * 1.6, y + r * 1.6, r, a); }
     g.restore();

@@ -14,8 +14,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #top,#foot{position:absolute;left:0;right:0;z-index:10;display:flex;align-items:center;background:rgba(var(--c),.66);transition:color .4s,background .4s}
 #top{top:0;height:48px;padding:0 4px}
 #foot{bottom:0;height:60px;justify-content:space-evenly}
-#foot button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:88px;height:58px;white-space:nowrap;font-size:14px;opacity:.86}
-#foot button.cur{opacity:1;font-weight:700}
+#foot button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:0 1 88px;min-width:0;height:58px;white-space:nowrap;font-size:14px;opacity:.86}
+#foot button:disabled{opacity:.34;cursor:default}#foot button.cur{opacity:1;font-weight:700}
 .ib{width:44px;height:44px;display:grid;place-items:center;flex:none}.ib.dots svg{fill:currentColor;stroke:none}.r{margin-left:auto}
 .bk{height:44px;display:flex;align-items:center;gap:2px;padding:0 10px 0 0;font-size:17px;flex:0 1 auto}.bk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name{display:flex;align-items:center;font:700 20px/48px "Comfortaa",sans-serif;white-space:nowrap;flex:none}.name img{width:30px;height:30px;margin-right:6px}.name small{font:500 17px/1 "Alegreya Sans",sans-serif;margin-left:8px;opacity:.85}
