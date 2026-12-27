@@ -75,6 +75,13 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       await act(p, 'menu').tap(); await wait(p, 350); await p.locator('[data-act="sethome"][data-v="2"]').tap(); await wait(p, 900); is('home set to 81 cards leaves on back', await d(), 0); await p.reload(); await wait(p, 900); is('and stays after closing', [await p.locator('#mega').isVisible(), await d()], [true, 0]);
       await act(p, 'share').tap(); await wait(p, 1500); is('the wide view can be shared', await p.evaluate(() => { const g = document.getElementById('card').getContext('2d').getImageData(300, 300, 1, 1).data; return g[3]; }), 255); await shot(p, 'zoom-share'); await p.goBack(); await wait(p, 400); is('back closes sharing', [await p.locator('.sheet').count(), await d()], [0, 0]);
     },
+    async 'one picture across a card'() {
+      const p = await open(); await p.evaluate(() => { const r = Store.live()[0], strip = (n) => { if (n) { n.look = null; (n.kids || []).forEach(strip); } }; r.root.kids.forEach(strip); r.root.kids[1].look = 'santorini'; Store.touch(r.id); });
+      await p.evaluate(() => { const d = CanvasRenderingContext2D.prototype.drawImage; window.drawn = []; CanvasRenderingContext2D.prototype.drawImage = function (i, ...a) { if (i.src) window.drawn.push([this.canvas.id, i.src.split('/').pop().replace(/^t-|w?\.jpg$/g, '')]); return d.call(this, i, ...a); }; });
+      const seen = (id) => p.evaluate((x) => { window.drawn = []; Mega.redraw(); return new Promise((ok) => setTimeout(() => ok(window.drawn.filter((q) => q[0] === x).map((q) => q[1]).sort()), 150)); }, id);
+      for (const n of ['9', '81']) { await act(p, 'zoom').tap(); await wait(p, 1000); is('each picture is drawn once over ' + n + ' cards', await seen('mega'), ['hills', 'santorini']); }
+      await p.evaluate(() => { window.drawn = []; }); await act(p, 'share').tap(); await wait(p, 1300); is('and once in the shared picture', await p.evaluate(() => window.drawn.filter((q) => q[0] === 'card').map((q) => q[1]).sort()), ['hills', 'santorini']);
+    },
     async 'sharing'() {
       const p = await open(null, phone, () => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = { active: navigator.userActivation.isActive, file: d.files[0].name, type: d.files[0].type, big: d.files[0].size > 50000, text: d.text }; }; });
       await act(p, 'share').tap(); await wait(p, 900); await p.locator('#who').fill('Niamh'); await wait(p, 900); await shot(p, 'share'); await act(p, 'send').tap(); await wait(p, 300);

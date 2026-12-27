@@ -9,31 +9,45 @@ const Mega = (() => {
 
   // Where every card goes when the plan is opened out d levels: a card stays in the middle and what is inside it goes around it.
   function layout(d) {
-    const m = new Map();
-    (function place(n, path, r, left) {
-      if (left > 0 && has(n)) { m.set(key(path), { path, r: third(r, 1, 1), c: o.card(id, path) }); n.kids.forEach((k, i) => { const t = third(r, ...spot(i)); if (k) place(k, [...path, i], t, left - 1); else m.set(key([...path, i]), { path, empty: i, r: t }); }); }
-      else m.set(key(path), { path, r, c: o.card(id, path) });
-    })(o.root(id), [], { x: 0, y: 0, w: W, h: H }, d);
+    const m = new Map(); m.groups = new Map();
+    // A picture belongs to the card that chose it and runs once behind that card and everything inside it, until a card with a picture of its own.
+    (function place(n, path, r, left, from) {
+      const c = o.card(id, path); if (c.own) { from = key(path); m.groups.set(from, { r, c, root: !path.length }); }
+      if (left > 0 && has(n)) { m.set(key(path), { path, r: third(r, 1, 1), c, from }); n.kids.forEach((k, i) => { const t = third(r, ...spot(i)); if (k) place(k, [...path, i], t, left - 1, from); else m.set(key([...path, i]), { path, empty: i, r: t }); }); }
+      else m.set(key(path), { path, r, c, from });
+    })(o.root(id), [], { x: 0, y: 0, w: W, h: H }, d, '');
     return m;
   }
   // Where a card would sit in another layout that does not show it: inside its square on the nearest card above it.
   function within(m, path) { for (let q = path.length - 1; q >= 0; q--) { const e = m.get(key(path.slice(0, q))); if (e && e.c) { let r = e.r; for (let j = q; j < path.length; j++) r = third(r, ...spot(path[j])); return r; } } return { x: W / 3, y: H / 3, w: W / 3, h: H / 3 }; }
   const full = () => ({ x: 0, y: 0, s: 1 }), onto = (r) => { const s = W / r.w; return { x: r.x, y: r.y - (H / s - r.h) / 2, s }; };
 
+  // The same place the picture has when a card is open, where it also runs behind the header and footer. This keeps it still as a card opens or closes.
+  const screen = (r) => { const q = r.w / W, b = o.bleed(); return { x: r.x, w: r.w, y: r.y + r.h / 2 - (H / 2 + b.top) * q, h: b.height * q }; };
+
   function paint(ctx, w, h, view, extra) {
     const s = view.s, X = (x) => (x - view.x) * s, Y = (y) => (y - view.y) * s, far = clamp(1 - (W / Math.pow(3, D)) * s / 260, 0, 1) * 0.6;
-    const one = (e, r, a) => {
+    const at = (r) => ({ x: X(r.x), y: Y(r.y), w: r.w * s, h: r.h * s });
+    const behind = (e, a) => {
+      const b = at(e.r); if (a <= 0.01 || b.x > w || b.y > h || b.x + b.w < 0 || b.y + b.h < 0) return;
+      ctx.save(); ctx.globalAlpha = a; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, e.root ? 0 : b.w * 0.012); ctx.clip(); ctx.fillStyle = e.c.ground; ctx.fillRect(b.x, b.y, b.w, b.h); Cards.spread(ctx, e.c, at(e.root ? screen(e.r) : e.r)); ctx.restore();
+    };
+    if (old) old.groups.forEach((e, k) => { if (!lay.groups.has(k)) behind(e, 1 - mix); });
+    lay.groups.forEach((e, k) => behind(e, old && !old.groups.has(k) ? mix : 1));
+    const one = (e, r, a, m) => {
       const x = X(r.x), y = Y(r.y), cw = r.w * s, ch = r.h * s; if (x > w || y > h || x + cw < 0 || y + ch < 0) return;
       if (!e.c) { ctx.globalAlpha = a * 0.34; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, cw * 0.022); ctx.fillStyle = '#fbf8ef'; ctx.fill(); ctx.globalAlpha = 1; return; }
-      Cards.draw(ctx, { ...e.c, ...extra, x, y, w: cw, h: ch, a, thin: far });
+      // Up close, a card's share of the picture grows into the whole of it, which is what it shows once open.
+      const near = ease(clamp((r.w * view.s / view.w - 0.6) / 0.36, 0, 1)), home = m.groups.get(e.from);
+      Cards.draw(ctx, { ...e.c, ...extra, x, y, w: cw, h: ch, a, thin: far, bare: !near, over: near ? at(blend(home.root ? screen(home.r) : home.r, screen(r), near)) : null });
     };
-    if (old) old.forEach((e, k) => { if (!lay.has(k)) { const to = within(lay, k ? k.split('.').map(Number) : []); one(e, blend(e.r, to, mix), 1 - mix); } });
-    [...lay].reverse().forEach(([k, e]) => { let r = e.r, a = 1; if (old) { const was = old.get(k); r = blend(was ? was.r : within(old, k.split('.').map(Number)), r, mix); a = was ? 1 : Math.min(1, mix * 2.4); } one(e, r, a); });
+    if (old) old.forEach((e, k) => { if (!lay.has(k)) { const to = within(lay, k ? k.split('.').map(Number) : []); one(e, blend(e.r, to, mix), 1 - mix, old); } });
+    [...lay].reverse().forEach(([k, e]) => { let r = e.r, a = 1; if (old) { const was = old.get(k); r = blend(was ? was.r : within(old, k.split('.').map(Number)), r, mix); a = was ? 1 : Math.min(1, mix * 2.4); } one(e, r, a, lay); });
   }
   const blend = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
   function draw() {
     if (!on) return; const r = Math.min(2.5, devicePixelRatio || 1); if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); paint(g, W, H, cam);
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); paint(g, W, H, { ...cam, w: W });
   }
   const later = () => { if (!raf) raf = requestAnimationFrame(step); };
   function step(ts) {
@@ -87,7 +101,7 @@ const Mega = (() => {
     init(x) { o = x; cv = x.canvas; g = cv.getContext('2d'); Cards.onPicture(later); }, card: (i, p) => o.card(i, p), hit_: (p) => lay.get(key(p)), open, close, level, refresh, zoom, pan, rest, hit, enter, redraw: later,
     get on() { return on; }, get depth() { return D; }, get deepest() { return deepest(); }, get moving() { return !!move; }, get whole() { return cam.s < 1.02; },
     // the same view, drawn to fill a picture of another shape
-    picture(ctx, w, h, extra) { const k = Math.min(w / W, h / H), v = { s: cam.s * k, x: cam.x - (w / k - W) / 2 / cam.s, y: cam.y - (h / k - H) / 2 / cam.s }; paint(ctx, w, h, v, extra); },
-    pictures(extra) { const k = extra; return [...lay.values()].filter((e) => e.c).map((e) => (e.r.w * cam.s * k > 230 ? e.c.big : e.c.small)); },
+    picture(ctx, w, h, extra) { const k = Math.min(w / W, h / H), v = { s: cam.s * k, w: W * k, x: cam.x - (w / k - W) / 2 / cam.s, y: cam.y - (h / k - H) / 2 / cam.s }; paint(ctx, w, h, v, extra); },
+    pictures(extra) { const k = extra; return [...lay.groups.values()].map((e) => (e.r.w * cam.s * k > 230 ? e.c.big : e.c.small)); },
   };
 })();

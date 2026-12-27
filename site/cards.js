@@ -32,14 +32,18 @@ const Cards = (() => {
     if (r <= 0.6) return; g.globalAlpha = a; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#2f8a4e'; g.fill(); g.lineWidth = r * 0.18; g.strokeStyle = '#fff'; g.stroke();
     if (r > 2.6) { g.lineWidth = r * 0.25; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r * 0.44, y + r * 0.04); g.lineTo(x - r * 0.12, y + r * 0.36); g.lineTo(x + r * 0.46, y - r * 0.34); g.stroke(); }
   }
+  // One picture filling the rectangle r. Whoever calls this clips it to the part that should show.
+  function spread(g, c, r) {
+    const near = r.w * g.getTransform().a > 230, p = (near && pic(c.big)) || pic(c.small) || (near ? null : pic(c.big)); if (!p) return;
+    const k = Math.max(r.w / p.naturalWidth, r.h / p.naturalHeight), sw = r.w / k, sh = r.h / k; g.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) * 0.6, sw, sh, r.x, r.y, r.w, r.h);
+  }
   /* c: x y w h, a (opacity), big/small (picture addresses), ground, mid (centre colour), dark, lo (mist left on a finished square), fam, name,
-     cells: 8 of null or {t, f: how far done, k: size of the tick 0-1, v: how far the square has arrived}, only (no outer squares), done, hide (no words), soft (mist behind words), thin (0-1, mist thinned) */
+     cells: 8 of null or {t, f: how far done, k: size of the tick 0-1, v: how far the square has arrived}, only (no outer squares), done, hide (no words), soft (mist behind words), thin (0-1, mist thinned),
+     over (the rectangle its picture fills, if that is more than the card itself), bare (its picture is already there behind it) */
   function draw(g, c) {
     const { x, y, w, h } = c, a = c.a == null ? 1 : c.a; if (a <= 0.01 || w < 1.5) return;
     const veil = c.dark ? '9,21,37' : '251,248,239', ink = c.dark ? '#fdf4de' : '#1d2f27', gap = w * 0.009, gy = h * 0.009, cw = (w - 4 * gap) / 3, ch = (h - 4 * gy) / 3, thin = 1 - 0.7 * (c.thin || 0), dpr = g.getTransform().a;
-    const p = (w * dpr > 230 && pic(c.big)) || pic(c.small) || (w * dpr > 230 ? null : pic(c.big));
-    g.save(); g.globalAlpha = a; box(g, x, y, w, h, w * 0.022); g.clip(); g.fillStyle = c.ground; g.fillRect(x, y, w, h);
-    if (p) { const k = Math.max(w / p.naturalWidth, h / p.naturalHeight), sw = w / k, sh = h / k; g.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) * 0.6, sw, sh, x, y, w, h); }
+    g.save(); g.globalAlpha = a; box(g, x, y, w, h, w * 0.022); g.clip(); if (!c.bare) { g.fillStyle = c.ground; g.fillRect(x, y, w, h); spread(g, c, c.over || c); }
     for (let i = 0; i < 9; i++) {
       const mid = i === 4, n = mid ? null : c.cells && c.cells[kid(i)], v = mid ? 1 : n && n.v != null ? n.v : 1; if (v <= 0 || (!mid && c.only)) continue;
       const cx = x + gap + (i % 3) * (cw + gap) + cw / 2, cy = y + gy + Math.floor(i / 3) * (ch + gy) + ch / 2, z = 0.6 + 0.4 * v, f = n ? n.f || 0 : 0;
@@ -53,5 +57,5 @@ const Cards = (() => {
     if (c.done) { const r = Math.min(w, h) * 0.07; badge(g, x + w - r * 1.6, y + r * 1.6, r, a); }
     g.restore();
   }
-  return { draw, pic, ready, word, onPicture: (f) => { waiting.add(f); return () => waiting.delete(f); }, forget: () => memo.clear() };
+  return { draw, spread, pic, ready, word, onPicture: (f) => { waiting.add(f); return () => waiting.delete(f); }, forget: () => memo.clear() };
 })();

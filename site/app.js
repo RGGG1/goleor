@@ -157,10 +157,10 @@ function warmKids() { const me = at(cur.id, cur.path); named(me).forEach((n) => 
 // ---------- the mega grid ----------
 const key = (p) => p.join('.');
 let via = null; // the card that was opened from the mega grid, so Back goes there again
-Mega.init({ canvas: megaEl, root, calm: () => calm.matches, changed: () => { if (page === 'mega') chrome(); },
+Mega.init({ canvas: megaEl, root, bleed: () => ({ top: stage.offsetTop, height: app.clientHeight }), calm: () => calm.matches, changed: () => { if (page === 'mega') chrome(); },
   card: (id, path) => {
     const n = at(id, path), st = styleAt(id, path), kids = (n && n.kids) || none();
-    return { big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
+    return { own: !path.length || st.look !== styleAt(id, path.slice(0, -1)).look, big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
       cells: kids.map((k) => k && { t: k.t, f: frac(k), k: full(k) ? 1 : 0 }), only: !kids.some(Boolean), done: path.length > 0 && full(n) };
   },
   enter: (id, path, empty) => { const d = Mega.depth; page = 'board'; go(id, path, 'cut'); via = { path: key(path), d }; chrome(); if (empty != null) setTimeout(() => { if (page === 'board' && !ed) edit(empty < 4 ? empty : empty + 1); }, 60); },
