@@ -15,12 +15,15 @@ const SCENES = {
   pub: ['Irish pub', '#5a6468', '#1f5a45', 'd'], atlantic: ['Atlantic', '#7e988e', '#1f5f70', 'b'], miya: ['Torii', '#a1adb2', '#be3a28'], rain: ['Lake', '#91a7a5', '#2a5f66'], momiji: ['Autumn', '#aca69b', '#a83a22', 'b'],
   wave: ['Wave', '#9ba2a2', '#c23a28', 'b'], shapes: ['Shapes', '#ac8f7b', '#17212b', 'b'], ink: ['Ink', '#d7d2c7', '#23282d'], gold: ['Gold', '#1f4f58', '#8a5f1e', 'd'], silk: ['Silk', '#ad9fa1', '#6b4585'], washi: ['Paper', '#d3dac8', '#be3a28'], aran: ['Wool', '#e6ddca', '#7a5638'],
   riot: ['Riot', '#bc797d', '#111111', 'b'], spray: ['Spray', '#6f5a58', '#c0186a', 'db'], neon: ['Neon', '#4f2f5b', '#b3166f', 'db'], scribble: ['Scribble', '#d2bfb3', '#2347c9', 'b'],
+  holland: ['Holland', '#c7b6aa', '#a8323e', 'b'], venice: ['Venice', '#ad9299', '#2f4f78', 'b'], arizona: ['Arizona', '#b37270', '#7a2f5a'], lighthouse: ['Lighthouse', '#72939d', '#b5342e'],
+  orbit: ['Space', '#615a7f', '#b8542f', 'd'], blossom: ['Blossom', '#7d6c8b', '#a83a66', 'd'], koi: ['Koi', '#496e6b', '#c8482a', 'd'], jungle: ['Jungle', '#4b8073', '#1f6a4a', 'd'],
   // earlier pictures: kept for plans that already use them, not offered for new ones
   heather: ['Heather', '#a48c9c', '#6b4070', 'b'], night: ['Night', '#465860', '#8a5a22', 'd'], bamboo: ['Bamboo', '#a3bb9d', '#2f6b46', 'b'], kyoto: ['Kyoto', '#605a6e', '#be3a28', 'd'],
 };
 const PLACES = ['hills', 'izakaya', 'santorini', 'savanna', 'aurora', 'cafe', 'andes', 'sahara', 'jaipur', 'terraces', 'havana', 'reef', 'fuji', 'newyork', 'cappadocia', 'pub', 'atlantic', 'miya', 'rain', 'momiji'];
-const GROUPS = [['Places', PLACES], ['Abstract', ['wave', 'shapes', 'ink', 'gold', 'silk', 'washi', 'aran']], ['Wild', ['riot', 'spray', 'neon', 'scribble']]];
-const MINCHO = ['izakaya', 'fuji', 'miya', 'momiji', 'wave', 'ink', 'washi', 'bamboo', 'kyoto'], FALLING = ['rain', 'bamboo', 'pub'];
+const GROUPS = [['Places', PLACES], ['Abstract', ['wave', 'shapes', 'ink', 'gold', 'silk', 'washi', 'aran']], ['Wild', ['riot', 'spray', 'neon', 'scribble']]], EXTRA = Shop.packs.flatMap((x) => x[1]);
+GROUPS.push(['Exclusive', EXTRA]);
+const MINCHO = ['izakaya', 'fuji', 'miya', 'momiji', 'wave', 'ink', 'washi', 'bamboo', 'kyoto', 'blossom', 'koi'], FALLING = ['rain', 'bamboo', 'pub'];
 const has = (look, f) => !isPhoto(look) && (SCENES[look][3] || '').includes(f);
 const centre = (look) => (isPhoto(look) ? '#2f5b46' : SCENES[look][2]);
 const floor = (look) => (isPhoto(look) || has(look, 'b') ? 0.5 : 0.3); // how much mist stays on a finished square, so its words can still be read
@@ -72,7 +75,8 @@ const title = (n) => (n && n.t) || 'Untitled';
 // ---------- what a new plan asks ----------
 const YEAR = String(new Date().getFullYear() + (new Date().getMonth() > 7 ? 1 : 0)), ASK = 'What do you want from ' + YEAR + '?';
 const AREAS = ['Health', 'People', 'Home', 'Money', 'Work', 'Travel', 'Mind', 'Play'];
-const idea = (path, ks, k) => (path.length || ks.some((n) => n && n.t.trim().toLowerCase() === AREAS[k].toLowerCase()) ? '' : AREAS[k]);
+// a card made of questions (About me) shows them in its empty squares
+const idea = (path, ks, k, me) => me && me.ask ? me.ask[k] : (path.length || ks.some((n) => n && n.t.trim().toLowerCase() === AREAS[k].toLowerCase()) ? '' : AREAS[k]);
 
 // ---------- where we are ----------
 let cur = { id: null, path: [] }, page = 'board', lay = null, ed = null, sheet = null, held = 0, swiped = false, ticks = 0;
@@ -93,7 +97,7 @@ function fit(text, w, h, base, fam, bold) {
 function baseSize(w, h, fam, bold) { const b = Math.max(16, Math.min(w * 0.168, h * 0.17, 34)); return b * (fam === 'Caveat' ? 1.28 : fam === 'Shippori Mincho' ? 0.9 : 1) * (bold ? 1.1 : 1); }
 
 // ---------- squares ----------
-const CELL = '<span class="v"></span><span class="h"></span><button class="hit"></button><span class="tx"><span></span></span><button class="tk"><i></i></button>';
+const CELL = '<span class="v"></span><span class="h"></span><button class="hit"></button><span class="tx"><span></span></span><button class="tk"><i></i></button><span class="sk"></span>';
 const kid = (i) => (i < 4 ? i : i - 1), spot = (k) => { const x = k < 4 ? k : k + 1; return [x % 3, Math.floor(x / 3)]; };
 function makeLayer(where) {
   const el = document.createElement('div'); el.where = where;
@@ -109,12 +113,14 @@ function fill(el) {
     const mid = i === 4, n = mid ? me : ks[kid(i)], t = n ? n.t : '', done = !mid && full(n), on = ed && ed.cell === c;
     c.className = 'cell ' + (mid ? 'mid' + (t ? '' : ' ask') : 'o' + (n ? '' : ' empty plus')) + (done ? ' full' : '') + (on ? ' on' : '');
     c.style.setProperty('--m', (1 - frac(n)).toFixed(3));
-    const tx = c.children[3], hint = !mid && !n ? idea(path, ks, kid(i)) : '', show = t || (mid ? (path.length ? 'What is it for?' : ASK) : n ? 'Untitled' : hint || '+');
+    const tx = c.children[3], hint = !mid && !n ? idea(path, ks, kid(i), me) : '', show = t || (mid ? (path.length ? 'What is it for?' : ASK) : n ? 'Untitled' : hint || '+');
     if (hint) c.className += ' idea';
     if (tx.firstChild.textContent !== show) tx.firstChild.textContent = show;
-    tx.style.fontSize = fit(show, W, H - (mid ? 24 : 76), baseSize(W + 20, H, fam, mid), fam, mid) + 'px';
+    tx.style.fontSize = fit(show, W, H - (mid && !badge(n) ? 24 : 76), baseSize(W + 20, H, fam, mid), fam, mid) + 'px';
     c.children[2].setAttribute('aria-label', mid ? (t ? 'Edit ' + t : 'Name this ' + WORD) : n ? 'Open ' + title(n) : (hint ? 'Add ' + hint + ' or your own in square ' : 'Write in square ') + (kid(i) + 1));
     const tk = c.children[4]; tk.tabIndex = n && !mid ? 0 : -1; tk.setAttribute('aria-label', (done ? 'Untick ' : 'Tick ') + title(n)); tk.setAttribute('aria-pressed', done);
+    const sk = c.children[5], b = badge(n); if (sk.dataset.b !== b) { sk.dataset.b = b; sk.innerHTML = b; } if (b) c.classList.add('has');
+    if (mid) { const can = ks.some(full); c.classList.toggle('can', can); tk.tabIndex = can ? 0 : -1; tk.removeAttribute('aria-pressed'); tk.setAttribute('aria-label', 'Clear the ticks'); }
   });
 }
 
@@ -242,15 +248,15 @@ over.addEventListener('focusout', (e) => { if (e.target.closest('.fld')) drop();
 function wrapped(text, w, fam, size) { mc.font = '700 ' + size + ' "' + fam + '"'; return wrap(text.split(' '), w).length; }
 const pathOf = (i) => (i === 4 ? cur.path : [...cur.path, kid(i)]);
 function edit(i, auto) {
-  commit(); hideHint(); const c = lay.children[i], n = at(cur.id, pathOf(i)), a = document.createElement('textarea'), me = at(cur.id, cur.path), tip = n || i === 4 ? '' : idea(cur.path, (me && me.kids) || none(), kid(i));
-  a.value = n ? n.t : tip; if (i === 4) a.placeholder = cur.path.length ? 'What is it for?' : ASK; a.maxLength = 80; a.rows = 1; a.setAttribute('aria-label', i === 4 ? 'Name' : 'Square ' + (kid(i) + 1)); a.setAttribute('enterkeyhint', 'next'); a.autocomplete = 'off';
+  commit(); hideHint(); const c = lay.children[i], n = at(cur.id, pathOf(i)), a = document.createElement('textarea'), me = at(cur.id, cur.path), tip = n || i === 4 ? '' : idea(cur.path, (me && me.kids) || none(), kid(i), me), asks = !!(tip && me.ask);
+  a.value = n ? n.t : asks ? tip + ': ' : tip; if (i === 4) a.placeholder = cur.path.length ? 'What is it for?' : ASK; a.maxLength = 80; a.rows = 1; a.setAttribute('aria-label', i === 4 ? 'Name' : 'Square ' + (kid(i) + 1)); a.setAttribute('enterkeyhint', 'next'); a.autocomplete = 'off';
   // a suggestion reached with Enter only stays if Enter is pressed again
-  ed = { i, cell: c, a, where: cur, skip: auto ? tip : '' }; c.classList.add('on'); c.append(a);
+  ed = { i, cell: c, a, where: cur, skip: asks ? tip + ':' : auto ? tip : '' }; c.classList.add('on'); c.append(a);
   const st = styleAt(cur.id, cur.path), fam = face(st.font, st.look), w = c.clientWidth - 16, h = c.clientHeight;
   const size = () => { a.value = a.value.replace(/\n/g, ' '); a.style.fontSize = Math.max(16, fit(a.value || a.placeholder || 'Aa', w, h - 20, baseSize(w + 16, h, fam, i === 4), fam, i === 4)) + 'px'; a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; if (!a.value && a.placeholder) a.style.height = Math.min(h - 8, parseFloat(a.style.fontSize) * 1.2 * wrapped(a.placeholder, w, fam, a.style.fontSize) + 4) + 'px'; };
-  a.oninput = size; size(); lift(c, stage); a.focus({ preventScroll: true }); a.setSelectionRange(tip ? 0 : a.value.length, a.value.length);
+  a.oninput = size; size(); lift(c, stage); a.focus({ preventScroll: true }); a.setSelectionRange(tip && !asks ? 0 : a.value.length, a.value.length);
   a.onblur = () => commit();
-  a.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); const t = a.value.trim(); ed.skip = ''; commit(); if (t) nextEmpty(i); } else if (e.key === 'Escape') { e.stopPropagation(); a.value = n ? n.t : ''; commit(); } };
+  a.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); const t = a.value.trim(); if (!asks) ed.skip = ''; commit(); if (t) nextEmpty(i); } else if (e.key === 'Escape') { e.stopPropagation(); a.value = n ? n.t : ''; commit(); } };
 }
 function commit() {
   if (!ed) return; const { i, cell, a, where, skip } = ed; ed = null;
@@ -266,11 +272,24 @@ function commit() {
 function nextEmpty(i) { const me = at(cur.id, cur.path), ks = (me && me.kids) || none(), from = i === 4 ? 0 : kid(i) + 1; for (let q = 0; q < 8; q++) { const j = (from + q) % 8; if (!ks[j]) { edit(j < 4 ? j : j + 1, true); return; } } }
 
 // ---------- ticking ----------
+// Ticks or unticks one square and says which cards with a rhythm that finished.
+function flip(id, p) {
+  const n = at(id, p), was = full(n), chain = [root(id)]; p.forEach((i) => chain.push(chain[chain.length - 1].kids[i])); const after = Habits.watch(chain, full);
+  n.d = was ? (named(n).length ? false : null) : true; const hits = after(); Store.touch(id); return { was, hits };
+}
+function cheer(hits) { const n = hits[0], s = n && Habits.streak(n).now; if (s > 1) say(title(n) + ': ' + Habits.span(s, n.rep) + ' in a row'); }
 function tick(i) {
-  const p = pathOf(i), n = at(cur.id, p), was = full(n); if (!n) return; hideHint();
-  n.d = was ? (named(n).length ? false : null) : true; Store.touch(cur.id); fill(lay);
-  if (was) return;
+  freshen(); const p = pathOf(i), n = at(cur.id, p); if (!n) return; hideHint();
+  const { was, hits } = flip(cur.id, p); fill(lay);
+  if (was) return; cheer(hits);
   const all = named(at(cur.id, cur.path)); if (all.length > 3 && all.every(full)) puffs(4, true); else if (ticks++ % 5 === 0) puffs(i, false);
+}
+// Clears the ticks on this card so it can be used again. A square that was finished by what is inside it is cleared inside too; other squares keep what they hold.
+function clearTicks() {
+  const { id, path } = cur, was = [], clear = (n, p) => { if (n.d === true) { was.push([p, true]); n.d = null; } if (full(n)) (n.kids || []).forEach((k, i) => k && clear(k, [...p, i])); };
+  ((at(id, path) || {}).kids || []).forEach((n, i) => { if (full(n)) clear(n, [...path, i]); }); if (!was.length) return;
+  hideHint(); Store.touch(id); fill(lay);
+  say('Ticks cleared', () => { was.forEach(([p, d]) => { const n = at(id, p); if (n) n.d = d; }); Store.touch(id); if (lay && !ed) fill(lay); });
 }
 function puffs(i, big) {
   const w = stage.clientWidth / 3, h = stage.clientHeight / 3, x = big ? w * 1.5 : (i % 3) * w + w - 20, y = 48 + (big ? h * 1.5 : Math.floor(i / 3) * h + 22);
@@ -337,7 +356,7 @@ stage.addEventListener('contextmenu', (e) => { const i = cellOf(e); if (e.target
 stage.addEventListener('mousedown', (e) => { if (ed && !e.target.closest('textarea')) e.preventDefault(); });
 stage.addEventListener('click', (e) => {
   if (swiped || page !== 'board' || Date.now() - held < 700 || Date.now() - lastPinch < 350) return; const i = cellOf(e); if (i < 0 || e.target.closest('textarea')) return;
-  if (e.target.closest('.tk')) { commit(); tick(i); return; }
+  if (e.target.closest('.tk')) { commit(); if (i === 4) clearTicks(); else tick(i); return; }
   if (sheet) { closeSheet(); return; }
   const n = at(cur.id, pathOf(i)); if (ed && ed.i !== i && !n) { edit(i); return; } if (i === 4 || !n) edit(i); else go(cur.id, pathOf(i), 'in');
 });
@@ -350,14 +369,14 @@ addEventListener('keydown', (e) => {
 
 // ---------- sheets ----------
 let tg = null, hide = false;
-function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = 2; Store.persist(); } sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
+function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = 2; Store.persist(); if (afterFilm) { setTimeout(afterFilm, 300); afterFilm = null; } } sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
   toastEl.hidden = true;
-  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
+  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="intro">How it works</button>' + homes()
     + Site.foot() + '</nav>');
 }
-let film = null;
+let film = null, afterFilm = null;
 function intro() {
   closeSheet(); hideHint();
   show('intro', '<section class="film" role="dialog" aria-label="How ' + SITE + ' works"><canvas id="film" role="img" aria-label="Cards for a year, a week, the groceries and the gym, opening into each other and then all seen at once"></canvas><p id="cap" aria-live="polite"></p><button class="bt quiet" id="begin" data-act="begin">Start your plans</button><button class="ib shut" data-act="close" aria-label="Close"><svg viewBox="0 0 22 22"><path d="m5.500 5.500 11 11m0-11-11 11"/></svg></button></section>');
@@ -366,10 +385,21 @@ function intro() {
 }
 function options(id, path, i) {
   tg = { id, path }; const n = at(id, path); hideHint();
-  show('opts', '<section class="sheet"><input class="fld" id="rename" maxlength="80" aria-label="Name" value="' + esc(n.t) + '"><div class="row"><button class="bt" data-act="optlook">Change its look</button><button class="bt red" data-act="ask">Delete</button></div></section>');
+  show('opts', '<section class="sheet"><input class="fld" id="rename" maxlength="80" aria-label="Name" value="' + esc(n.t) + '"><textarea class="fld note" id="note" maxlength="1000" rows="' + Math.min(5, Math.max(1, (n.note || '').split('\n').length)) + '" placeholder="Add a note" aria-label="Note">' + esc(n.note || '') + '</textarea><p class="lab" id="rl">Start fresh</p><div class="seg" role="group" aria-labelledby="rl">' + [['', 'Never'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="rep" data-v="' + k + '">' + t + '</button>').join('') + '</div><p class="st" id="st"></p>'
+    + '<label class="due">Due by<input type="date" id="due" min="2000-01-01" max="2199-12-31" value="' + (n.due || '') + '"></label><div class="row wrap"><button class="bt" data-act="remind">Remind me</button><button class="bt" data-act="optlook">Change its look</button><button class="bt red" data-act="ask">Delete</button></div></section>'); drawRep(n);
   if (i != null && i !== 4) lay.children[i].classList.add('sel');
   const f = $('rename'); f.oninput = () => { if (f.value.trim() || !path.length) { n.t = f.value.trim(); Store.touch(id); if (lay) fill(lay); if (i != null && i !== 4) lay.children[i].classList.add('sel'); if (page === 'list') drawList(); } };
   f.onkeydown = (e) => { if (e.key === 'Enter') closeSheet(); };
+  const keep = () => { Store.touch(id); if (lay && !ed) { fill(lay); if (i != null && i !== 4) lay.children[i].classList.add('sel'); } };
+  $('note').oninput = (e) => { const v = e.target.value; if (v.trim()) n.note = v; else delete n.note; keep(); }; $('due').onchange = (e) => { if (e.target.value) n.due = e.target.value; else delete n.due; keep(); };
+}
+function drawRep(n) {
+  over.querySelectorAll('[data-act="rep"]').forEach((b) => { const on = b.dataset.v === (n.rep || ''); b.className = on ? 'cur' : ''; b.setAttribute('aria-pressed', on); });
+  const s = Habits.streak(n), e = n.rep; $('st').textContent = !e ? 'Ticks stay until you clear them.' : 'Ticks clear ' + { day: 'every night', week: 'every Monday', month: 'on the 1st', year: 'on 1 January' }[e] + '. ' + (s.best ? 'Streak: ' + Habits.span(s.now, e) + '. Best: ' + s.best + '.' : 'Finish it each ' + Habits.EVERY[e][1] + ' to build a streak.');
+}
+function setRep(v) {
+  const { id, path } = tg, n = at(id, path); if (!n) return; Habits.set(n, v, new Date(), full); Store.touch(id); drawRep(n);
+  if (lay && !ed) { const s = stage.querySelector('.sel'); fill(lay); if (s) s.classList.add('sel'); }
 }
 function ask() {
   const n = at(tg.id, tg.path), c = count(n);
@@ -397,7 +427,7 @@ function lookSheet() {
     + Store.photoLooks().map(tile).join('') + (!ph && !GROUPS.some((x) => x[1].includes(st.look)) ? tile(st.look) : '') + GROUPS.map((x) => x[1].map(tile).join('')).join('')
     + '</div><div class="fts">' + [['serif', 'Book'], ['sans', 'Plain'], ['hand', 'Hand']].map(([k, t]) => '<button class="ft f-' + k + (st.font === k ? ' cur' : '') + '" data-act="font" data-v="' + k + '" aria-pressed="' + (st.font === k) + '">' + t + '</button>').join('') + (own ? '<button class="lnk" data-act="match">Match the one above</button>' : '') + '</div></section>';
   show('look', html, false); tg = mine; const s = over.querySelector('.lks'), c = s.querySelector('.cur'); s.scrollLeft = x != null ? x : c ? Math.max(0, c.offsetLeft - 100) : 0;
-  const mark = () => { const w = [...s.querySelectorAll('.lk[data-v]')], e = w.find((x) => x.offsetLeft + 35 > s.scrollLeft + 10) || w[0], end = s.scrollLeft + s.clientWidth > s.scrollWidth - 12, n = end ? 2 : Math.max(0, GROUPS.findIndex((x) => x[1].includes(e.dataset.v))); over.querySelectorAll('.grp button').forEach((b, i) => { b.className = i === n ? 'cur' : ''; }); };
+  const mark = () => { const w = [...s.querySelectorAll('.lk[data-v]')], e = w.find((x) => x.offsetLeft + 35 > s.scrollLeft + 10) || w[0], end = s.scrollLeft + s.clientWidth > s.scrollWidth - 12, n = end ? GROUPS.length - 1 : Math.max(0, GROUPS.findIndex((x) => x[1].includes(e.dataset.v))); over.querySelectorAll('.grp button').forEach((b, i) => { b.className = i === n ? 'cur' : ''; }); };
   s.onscroll = mark; mark();
   $('photo').onchange = (e) => usePhoto(e.target.files[0]);
 }
@@ -412,27 +442,32 @@ async function usePhoto(file) {
 }
 
 // ---------- share ----------
+let gift = '';
+const giftLink = () => Site.address + (gift ? '?gift=' + gift : '');
 const line = () => SITE + ' - ' + (prefs.who.trim() || TAGLINE) + '. Create your own ' + WORD + '.';
 function shareSheet() {
-  show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the text</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
+  // The link carries only the name of a picture, never any words. A friend who opens it gets that picture for their own plan.
+  const now = styleAt(cur.id, cur.path).look; gift = EXTRA.includes(now) ? now : EXTRA.includes(gift) ? gift : EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><p class="gf"><span style="background-image:url(' + thumb(gift) + ')"></span>Your link gives a friend the ' + SCENES[gift][0] + ' background</p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the link</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
   $('line').textContent = line(); $('who').oninput = (e) => { prefs.who = e.target.value; Store.persist(); $('line').textContent = line(); drawCard(); }; drawCard();
 }
 let cardRun = 0, cardBlob = null;
 async function drawCard() {
   const cv = $('card'), run = ++cardRun; cardBlob = null; if (!cv) return; const m = 40, foot_ = 110, W = cv.width, H = Math.round((W - 2 * m) * Math.max(0.45, Math.min(1.9, stage.clientHeight / stage.clientWidth))) + m + foot_, g = cv.getContext('2d'), bw = W - 2 * m, bh = H - m - foot_, many = page === 'mega', st = styleAt(cur.id, cur.path), one = many ? null : Mega.card(cur.id, cur.path);
-  await Promise.all([...(many ? Mega.pictures(bw / stage.clientWidth) : [one.big]).map(Cards.ready), ...['500 40px "Alegreya"', '700 40px "Alegreya"', '500 40px "' + face(st.font, st.look) + '"', '700 40px "' + face(st.font, st.look) + '"'].map((f) => document.fonts.load(f))]).catch(() => {});
+  await Promise.all([...(many ? Mega.pictures(bw / stage.clientWidth) : [one.big]).map(Cards.ready), ...['500 40px "Alegreya"', '500 28px "Alegreya Sans"', '700 40px "Alegreya"', '500 40px "' + face(st.font, st.look) + '"', '700 40px "' + face(st.font, st.look) + '"'].map((f) => document.fonts.load(f))]).catch(() => {});
   if (run !== cardRun || !$('card')) return; if (cv.height !== H) cv.height = H; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   g.fillStyle = '#fbf8ef'; g.fillRect(0, 0, W, H); g.save(); g.beginPath(); g.roundRect(m, m, bw, bh, 20); g.clip(); g.fillStyle = '#dfe5d6'; g.fillRect(m, m, bw, bh); g.translate(m, m);
   if (many) Mega.picture(g, bw, bh, { hide }); else Cards.draw(g, { ...one, only: false, done: false, lo: floor(st.look), soft: true, hide, x: 0, y: 0, w: bw, h: bh });
-  g.restore(); g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, H - foot_ / 2);
+  g.restore(); g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, H - foot_ / 2 - 16); g.font = '500 28px "Alegreya Sans"'; g.fillStyle = '#25613c'; g.fillText(Site.short, W / 2, H - foot_ / 2 + 26);
   cv.toBlob((b) => { if (run === cardRun) cardBlob = b; }, 'image/jpeg', 0.92); // ready before the tap: phones refuse to share after a wait
 }
 function savePicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } Site.download(cardBlob, 'my-plan.jpg'); closeSheet(); say('Picture saved'); }
-async function sendPicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } try { await Site.share(cardBlob, line()); closeSheet(); } catch (e) { if (e.name !== 'AbortError') say('Your phone would not share it. Save the picture instead'); } }
+async function sendPicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } try { await Site.share(cardBlob, line() + ' ' + giftLink()); closeSheet(); } catch (e) { if (e.name !== 'AbortError') say('Your phone would not share it. Save the picture instead'); } }
 
 // ---------- my plans ----------
-function mini(id) {
-  const st = styleAt(id, []), me = root(id), ks = me.kids || none();
+function mini(id) { return sketch(root(id), styleAt(id, [])); }
+function sketch(me, st) {
+  const ks = me.kids || (me.ask || none()).map((t) => t && { t });
   return '<span class="pic f-' + st.font + tone(st.look) + '" style="--k:' + centre(st.look) + ';--lo:' + floor(st.look) + ';background-image:url(&quot;' + esc(art(st.look)) + '&quot;)">' + Array.from({ length: 9 }, (_, i) => { const n = i === 4 ? me : ks[kid(i)]; return '<span class="cell ' + (i === 4 ? 'mid' : 'o') + (n && n.t ? '' : ' empty') + (i !== 4 && full(n) ? ' full' : '') + '" style="--m:' + (1 - frac(n)) + '"><span class="v"></span><span class="h"></span><span class="tx"' + (n && /\S{9}/.test(n.t) ? ' style="font-size:8px"' : '') + '><span>' + esc(n ? n.t : '') + '</span></span></span>'; }).join('') + '</span>';
 }
 function drawList() {
@@ -442,8 +477,82 @@ function drawList() {
 function openList() { commit(); settle(); closeSheet(); via = null; if (Mega.on) Mega.close(); page = 'list'; cur = { id: cur.id, path: [] }; if (lay) { lay.remove(); lay = null; } stage.hidden = true; shelf.hidden = false; drawSky('fade'); chrome(); drawList(); }
 function newPlan() {
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank) { go(blank.id, []); edit(4); return; }
-  const used = Store.live().map((p) => p.root.look), look = PLACES.find((l) => !used.includes(l)) || PLACES[Store.live().length % PLACES.length];
+  const used = Store.live().map((p) => p.root.look), given = (prefs.gifts || []).find((l) => EXTRA.includes(l) && !used.includes(l)), look = given || PLACES.find((l) => !used.includes(l)) || PLACES[Store.live().length % PLACES.length];
   const id = Store.add(mk('', false, look, none())); go(id, []); edit(4);
+}
+
+// ---------- cards that start fresh ----------
+const RE = '<svg viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500M4.500 4v4.500H9"/></svg>', NOTE = '<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h8"/></svg>';
+const day = (s) => Habits.date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(s.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }) });
+const left = (s) => Math.round((Habits.date(s) - Habits.date(Habits.iso(new Date()))) / 864e5);
+const when = (s) => { const d = left(s); return d < 0 ? 'was due ' + day(s) : d === 0 ? 'due today' : d === 1 ? 'due tomorrow' : 'by ' + day(s); };
+function badge(n) {
+  if (!n) return ''; const s = n.rep ? Habits.streak(n).now : 0;
+  return (n.rep ? '<span title="' + Habits.EVERY[n.rep][0] + '">' + RE + (s ? s : '') + '</span>' : '') + (n.due && !full(n) ? '<span>' + esc(when(n.due)) + '</span>' : '') + (n.note ? '<span title="Note">' + NOTE + '</span>' : '');
+}
+const rollAll = () => { const now = new Date(); return Store.live().map((p) => Habits.roll(p.root, now, full)).some(Boolean); };
+function freshen() { if (!rollAll()) return; Store.persist(); redraw(); if (sheet === 'today') todaySheet(); }
+
+// ---------- reminders: they go in the phone's own calendar, so they work while this site is closed ----------
+function remindSheet() {
+  const keep = tg, n = at(tg.id, tg.path), e = n.rep || ''; let d = new Date(); const [h, m] = (prefs.time || '09:00').split(':').map(Number);
+  if (n.due && left(n.due) >= 0) d = Habits.date(n.due); else if (d.getHours() * 60 + d.getMinutes() >= h * 60 + m) d.setDate(d.getDate() + 1);
+  show('remind', '<section class="sheet"><h2>Remind me: ' + esc(title(n)) + '</h2><p>This goes in your own calendar, so it reminds you even when ' + SITE + ' is closed. Change or delete it there.</p><div class="two"><label class="wl">Day<input class="fld" type="date" id="rday" value="' + Habits.iso(d) + '"></label><label class="wl">Time<input class="fld" type="time" id="rtime" value="' + (prefs.time || '09:00') + '"></label></div><div class="seg" role="group" aria-label="How often">' + [['', 'Once'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="every" data-v="' + k + '">' + t + '</button>').join('') + '</div><div class="row"><button class="bt" data-act="togoogle">Google Calendar</button><button class="bt go" data-act="tocal">Apple or Outlook</button></div></section>'); tg = keep; drawEvery(e);
+}
+function drawEvery(v) { over.querySelectorAll('[data-act="every"]').forEach((b) => { const on = b.dataset.v === v; b.className = on ? 'cur' : ''; b.setAttribute('aria-pressed', on); }); }
+async function toCalendar(google) {
+  const n = at(tg.id, tg.path), d = $('rday').value, t = $('rtime').value, every = over.querySelector('[data-act="every"].cur').dataset.v; if (!d || !t) { say('Pick a day and a time'); return; }
+  const at_ = Habits.date(d); at_.setHours(+t.slice(0, 2), +t.slice(3, 5)); if (!every && at_ < new Date()) { say('That time has already gone'); return; }
+  prefs.time = t.slice(0, 5); Store.persist(); const o = { title: title(n), note: n.note, at: at_, every, link: Site.address };
+  if (google) { window.open(Habits.google(o), '_blank', 'noopener'); closeSheet(); return; }
+  if (await Site.keepFile(new Blob([Habits.calendar(o)], { type: 'text/calendar' }), 'reminder.ics')) { closeSheet(); say('Open the reminder to add it to your calendar'); }
+}
+
+// ---------- today, and finding things ----------
+const long = (name, h, html) => { const x = sheet === name ? over.querySelector('.tall').scrollTop : 0; show(name, '<section class="sheet tall"' + (sheet === name ? ' style="animation:none"' : '') + '><div class="hd"><h2>' + h + '</h2><button class="lnk" data-act="close">Done</button></div>' + html + '</section>'); over.querySelector('.tall').scrollTop = x; };
+const every = (fn) => Store.live().forEach((p) => { const go_ = (n, path, up) => { if (!n) return; fn(n, p.id, path, up); (n.kids || []).forEach((k, i) => go_(k, [...path, i], [...up, title(n)])); }; go_(p.root, [], []); });
+const ref = (id, p) => id + '/' + p.join('.');
+const item = (n, id, p, small) => '<div class="it' + (full(n) ? ' full' : '') + '"><button class="tk" data-act="tk" data-v="' + ref(id, p) + '" aria-pressed="' + full(n) + '" aria-label="' + (full(n) ? 'Untick ' : 'Tick ') + esc(title(n)) + '"><i></i></button><button class="nm" data-act="goto" data-v="' + ref(id, p) + '">' + esc(title(n)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</button></div>';
+function todaySheet() {
+  freshen(); const due = [], cards = [], ones = [];
+  every((n, id, p, up) => {
+    if (n.due && (left(n.due) <= 14) && !full(n)) due.push([n, id, p]);
+    if (!n.rep) return; const ks = (n.kids || []).map((k, i) => [k, [...p, i]]).filter(([k]) => k && !k.rep);
+    if (ks.length) cards.push([n, id, p, ks]); else if (!named(n).length) ones.push([n, id, p, up[up.length - 1]]);
+  });
+  due.sort((a, b) => (a[0].due < b[0].due ? -1 : 1)); const order = Object.keys(Habits.EVERY), by = (a, b) => order.indexOf(a[0].rep) - order.indexOf(b[0].rep); cards.sort(by); ones.sort(by);
+  const run = (n) => { const s = Habits.streak(n).now; return Habits.EVERY[n.rep][2] + (s ? ', ' + Habits.span(s, n.rep) + ' in a row' : ''); };
+  const html = (due.length ? '<h3>Coming up</h3>' + due.map(([n, id, p]) => item(n, id, p, when(n.due))).join('') : '') + (ones.length ? '<h3>Habits</h3>' + ones.map(([n, id, p, up]) => item(n, id, p, (up ? up + ', ' : '') + run(n))).join('') : '')
+    + cards.map(([n, id, p, ks]) => '<h3>' + esc(title(n)) + '<small>' + run(n) + '</small></h3>' + ks.map(([k, q]) => item(k, id, q)).join('')).join('');
+  long('today', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), html || '<p class="none">Nothing here yet. Hold any square and choose Daily or Weekly under “Start fresh”, or give it a due date, and it shows up here.</p><div class="row"><button class="bt go" data-act="store">See ready-made plans</button></div>');
+}
+function tickHere(v) { const [id, s] = v.split('/'), p = s ? s.split('.').map(Number) : []; if (!at(id, p)) return; freshen(); const { was, hits } = flip(id, p); if (lay && !ed) fill(lay); if (page === 'mega') Mega.refresh(); if (page === 'list') drawList(); todaySheet(); if (!was) cheer(hits); }
+function goTo(id, p) { const n = at(id, p); if (!n) return; go(id, named(n).length || !p.length ? p : p.slice(0, -1)); }
+function findSheet() {
+  long('find', 'Find', '<input class="fld" id="q" type="search" placeholder="A square, a plan or a note" aria-label="What to find" autocomplete="off"><div id="hits"></div>');
+  const q = $('q'), draw = () => { const w = q.value.trim().toLowerCase(), out = []; if (w) every((n, id, p, up) => { if (out.length < 60 && (n.t + '\n' + (n.note || '')).toLowerCase().includes(w)) out.push('<div class="it"><button class="nm" data-act="goto" data-v="' + ref(id, p) + '">' + esc(title(n)) + '<small>' + esc(up.length ? up.join(', ') : 'Plan') + '</small></button></div>'); }); $('hits').innerHTML = out.join('') || (w ? '<p class="none">Nothing found.</p>' : ''); };
+  q.oninput = draw; q.focus();
+}
+
+// ---------- the store ----------
+const grow = (x) => { const o = typeof x === 'string' ? { t: x } : x, n = mk(o.t, false, o.look, o.kids ? Array.from({ length: 8 }, (_, i) => (o.kids[i] ? grow(o.kids[i]) : null)) : null); if (o.ask) n.ask = o.ask; if (o.rep) Habits.set(n, o.rep, new Date(), full); return n; };
+function storeSheet() {
+  const packs = Shop.packs.map(([t, ks]) => '<h3>' + t + '<small>backgrounds</small></h3><div class="shop four">' + ks.map((k) => '<button class="lk" data-act="wear" data-v="' + k + '" aria-label="Use the ' + SCENES[k][0] + ' background"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + SCENES[k][0] + '</button>').join('') + '</div>').join('');
+  const ready = Shop.plans.map((o, i) => '<button class="thb" data-act="ready" data-v="' + i + '" aria-label="Use ' + esc(o.t) + '">' + sketch(grow(o), { look: o.look, font: 'serif' }) + '<span class="nmb">' + esc(o.t) + '</span></button>').join('');
+  long('store', 'Store', '<p class="free">Everything here is free for now.</p>' + packs + '<h3>Ready-made plans</h3><div class="shop">' + ready + '</div>');
+}
+function wear(k) { closeSheet(); if (page !== 'board') go(cur.id, cur.path); const { id, path } = cur, n = at(id, path), was = n.look; setLook({ look: k }); say(SCENES[k][0] + ' is on ' + title(n), () => { n.look = was; Store.touch(id); if (sheet === 'look') closeSheet(); redraw(); }); }
+function usePlan(i) {
+  const o = Shop.plans[i], id = Store.add(grow(o)); go(id, []);
+  say(o.t + ' is in My plans', () => { Store.remove(id); if (!Store.live().length) Store.add(mk('', false, 'hills', none())); if (cur.id === id) go(Store.live()[0].id, []); });
+}
+
+// ---------- a background from a friend ----------
+function openGift() {
+  const k = new URLSearchParams(location.search).get('gift'); if (!k) return ''; history.replaceState(history.state, '', location.pathname); if (!EXTRA.includes(k)) return '';
+  prefs.gifts = [k, ...(prefs.gifts || []).filter((x) => x !== k)].slice(0, 20);
+  const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank && !Store.pristine) { blank.root.look = k; Store.touch(blank.id); }
+  if (Store.pristine) { const id = Store.add(mk('', false, k, none())); prefs.cur = { id, path: [] }; } Store.persist(); return 'The ' + SCENES[k][0] + ' background';
 }
 
 // ---------- messages ----------
@@ -455,9 +564,10 @@ const ACT = {
   close: () => { if (Date.now() - held > 700) closeSheet(); }, new: newPlan, list: openList, intro, zoom: zoomStep, zoomin: zoomIn, sethome: setHome, begin: newPlan, group: (v) => { const s = over.querySelector('.lks'); s.scrollTo({ left: s.querySelector('[data-v="' + v + '"]').offsetLeft - 18, behavior: calm.matches ? 'auto' : 'smooth' }); },
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
+  rep: setRep, remind: remindSheet, every: drawEvery, tocal: () => toCalendar(false), togoogle: () => toCalendar(true), today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
   scene: (v) => setLook({ look: v }), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
-  copy: async () => { try { await navigator.clipboard.writeText(line()); say('Copied'); } catch (e) { say('This browser would not copy. The text is: ' + line()); } }, save: savePicture, send: sendPicture,
+  copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
 };
 Object.assign(ACT, Site.actions({ show, say, close: closeSheet, list: openList, photo: () => { drawSky(); if (page === 'list') drawList(); if (page === 'mega') Mega.refresh(); } }));
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset.v); });
@@ -470,20 +580,25 @@ function start(fresh) {
   if (prefs.intro !== 2) intro();
 }
 Store.on((changed) => {
-  if (!changed) return; if (!Store.live().length) Store.add(mk('', false, 'hills', none()));
+  if (!changed) return; rollAll(); if (!Store.live().length) Store.add(mk('', false, 'hills', none()));
+  redraw();
+});
+function redraw() {
   const film_ = sheet === 'intro';
   if (page === 'list') { if (!root(cur.id)) cur = { id: Store.live()[0].id, path: [] }; drawList(); return; }
   if (!root(cur.id) || !at(cur.id, cur.path)) { ed = null; go(Store.live()[0].id, []); if (film_) intro(); return; }
   if (page === 'mega') { Mega.refresh(); drawSky(); if (!sheet) chrome(); return; }
   if (!ed) { fill(lay); drawSky(); if (scene.look !== styleAt(cur.id, cur.path).look) drawSky('fade'); if (!sheet) chrome(); }
-});
+}
 let rs = 0;
 addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { if (ed || lifted) return; settle(); if (page === 'mega') Mega.refresh(); if (lay) fill(lay); if (scene) paint(scene, scene.look); if (!sheet) chrome(); if (page === 'list') drawList(); }, 120); });
 addEventListener('pagehide', commit); document.addEventListener('visibilitychange', () => { if (document.hidden) commit(); });
 
 const known = Store.load() && ![...plans.values()].every((p) => p.at === 0); // samples nobody has touched are replaced by the newest ones
 if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made: i + 1, at: 0, root: r }))); }
-start(!known);
+rollAll(); const gifted = openGift(); start(!known && !gifted);
+if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
+setInterval(freshen, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); }); addEventListener('pageshow', freshen);
 if (document.fonts) document.fonts.ready.then(() => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
 }

@@ -11,13 +11,21 @@ const Store = (() => {
   // ---------- checking anything that comes from a file, another tab or Google ----------
   const okId = (id) => typeof id === 'string' && /^[\w-]{1,40}$/.test(id), num = (n) => (Number.isFinite(n) ? n : 0);
   const PHOTO = /^ph:l:([\w-]{1,40}):[bd]$/;
+  const REP = ['day', 'week', 'month', 'year'], DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
   function cleanNode(n, depth = 0) {
     if (!n || typeof n !== 'object' || depth > 200) return null;
     const look = typeof n.look === 'string' && (PHOTO.test(n.look) || /^[\w-]{1,30}$/.test(n.look)) ? n.look : null;
-    return {
+    const out = {
       t: typeof n.t === 'string' ? n.t.slice(0, 80) : '', d: typeof n.d === 'boolean' ? n.d : null, look, font: typeof n.font === 'string' && /^[a-z]{1,12}$/.test(n.font) ? n.font : null,
       kids: Array.isArray(n.kids) ? Array.from({ length: 8 }, (_, i) => cleanNode(n.kids[i], depth + 1)) : null,
     };
+    // only there when used, and always in this order
+    if (typeof n.note === 'string' && n.note) out.note = n.note.slice(0, 1000);
+    if (Array.isArray(n.ask) && n.ask.length === 8) out.ask = n.ask.map((x) => (typeof x === 'string' ? x.slice(0, 40) : ''));
+    if (DATE.test(n.due)) out.due = n.due;
+    if (REP.includes(n.rep)) { out.rep = n.rep; if (DATE.test(n.on)) out.on = n.on; }
+    if (n.log && typeof n.log === 'object') { const log = {}; REP.forEach((e) => { const l = n.log[e]; if (Array.isArray(l)) { const x = [...new Set(l.filter((k) => DATE.test(k)))].sort().slice(-800); if (x.length) log[e] = x; } }); if (Object.keys(log).length) out.log = log; }
+    return out;
   }
   function cleanPlan(p) {
     if (!p || !okId(p.id)) return null;
@@ -68,7 +76,7 @@ const Store = (() => {
   addEventListener('pageshow', (e) => { if (e.persisted && absorb()) onChange(true); });
 
   // ---------- joining up two copies ----------
-  const alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const alike = (a, b) => JSON.stringify(cleanNode(a)) === JSON.stringify(cleanNode(b));
   function copyOf(p) { const root = cleanNode(p.root), id = newId(); root.t = ((root.t || 'Untitled').slice(0, 66) + ' (other copy)'); plans.set(id, { id, made: p.made + 1, at: Date.now(), del: false, root }); }
   // Newest wins. If both copies changed since they last met, the older one is kept beside it, so no words are lost.
   function merge(list) {

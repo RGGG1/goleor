@@ -44,8 +44,14 @@ Google gives a browser about an hour of access at a time. With no server of our 
 | `site/app.js`, `app.css`, `art/` | Screens and pictures. They come from the design demo |
 | `site/store.js` | Saving on the device, joining two copies, photos, backups |
 | `site/sync.js` | The optional Google copy |
+| `site/habits.js` | Cards that start fresh, streaks, calendar reminders |
+| `site/shop.js` | What is in the store: background packs and ready-made plans |
 | `site/platform.js` | Phone sharing, back gesture, keyboard, home screen, menu footer |
 | `site/sw.js` | Opening without a connection |
+
+A repeating card is cleared by the date alone and that does not count as an edit, so two devices never clash over it. Links such as `/?gift=koi` give the visitor that background; the name must be one of the pictures in `site/shop.js`.
+
+Everything in the store is free. Nothing in the code is locked and there is no payment code yet.
 
 The `demo` branch holds the design demo exactly as it was delivered. To bring in a new round, commit it there and merge `demo` into `main`.
 

@@ -107,3 +107,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .bt:disabled{opacity:.55;cursor:default}
 .nudge [data-act="menu"]{position:relative}.nudge [data-act="menu"]::after{content:"";position:absolute;right:7px;top:8px;width:9px;height:9px;border-radius:50%;background:#c8842a;border:1.5px solid #fff}
 @media(max-width:350px){.name small{display:none}}
+/* the middle square's corner: clear the ticks, only there when something is ticked */
+.mid.can .tk{display:block}.mid .tk i{border:0;opacity:.62;background:currentColor;-webkit-mask:var(--again) center/17px no-repeat;mask:var(--again) center/17px no-repeat;--again:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 12a7.500 7.500 0 1 0 2.400-5.500M4.500 4v4.500H9'/%3E%3C/svg%3E")}.mid.on .tk{display:none}
+@media(hover:hover){.mid .tk:hover i{opacity:1}}
+/* repeating cards, streaks, notes and due dates along the bottom of a square */
+.sk{position:absolute;left:4px;right:4px;bottom:6px;z-index:3;display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:none;font:500 13px/18px "Alegreya Sans",sans-serif;white-space:nowrap;overflow:hidden}
+.sk span{display:flex;align-items:center;gap:3px;flex:none}.sk svg{width:14px;height:14px;stroke-width:2.2}.sk:empty,.cell.on .sk{display:none}.o .sk{text-shadow:0 0 5px rgb(var(--c)),0 0 5px rgb(var(--c))}.o .sk svg{filter:drop-shadow(0 0 3px rgb(var(--c)))}
+.note{display:block;height:auto;min-height:44px;max-height:130px;margin-top:8px;padding:9px 0;font:500 17px/1.35 "Alegreya Sans",sans-serif;resize:none;outline-offset:0}.sheet .note+.lab,.sheet .lab{padding:14px 0 6px}.sheet .seg{margin:0}.sheet .seg button{padding:0 2px}
+.sheet .st{font-size:15px;margin-top:7px;min-height:20px}.due{display:flex;align-items:center;justify-content:space-between;min-height:46px;margin-top:6px;font-size:17px;color:#44564c}.due input{height:44px;min-width:130px;text-align:right;color:#1d2f27}
+.row.wrap{margin-top:8px;gap:8px}.row.wrap .bt{font-size:16px;flex:1 1 auto;padding:0 8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.two .fld{display:block;-webkit-appearance:none;appearance:none;text-align:left}
+.tall{top:56px;overflow-y:auto;padding:10px 18px 30px;overscroll-behavior:contain}.wide .tall{top:56px}.tall .hd{padding:0;position:sticky;top:-10px;background:#fbf8ef;z-index:5;margin:0 -2px;min-height:50px}
+.tall h3{font:700 19px/1.2 "Alegreya",serif;margin:20px 0 6px}.tall h3 small,.nm small{font:500 15px/1.25 "Alegreya Sans",sans-serif;color:#44564c}.tall h3 small{margin-left:8px}
+.it{--ink:#1d2f27;display:flex;align-items:center;min-height:48px;border-bottom:1px solid #e3e5d6}.it .tk{position:relative;flex:none;margin-left:-10px}.nm{flex:1;text-align:left;font-size:18px;min-height:48px;padding:5px 0;overflow-wrap:anywhere}.nm small{display:block}.it.full .nm{opacity:.6}
+.none,.free{font-size:17px;color:#44564c;padding:12px 0}.free{padding:0}
+.shop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}.shop .nmb{display:block;padding:7px 2px 0;font-size:17px;line-height:1.15;text-align:center}
+.shop.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.four .lk{width:100%}.four .th{height:112px}
+.gf{display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.2;color:#44564c}.gf span{flex:none;width:30px;height:40px;border-radius:5px;background:center/cover}

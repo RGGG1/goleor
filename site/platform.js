@@ -31,7 +31,8 @@ const Site = (() => {
     try { if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
     download(blob, name); return true;
   }
-  const share = (blob, text) => navigator.share({ files: [asFile(blob)], text: text + ' ' + new URL('./', location.href).href.split('?')[0] });
+  const address = new URL('./', location.href).href.split(/[?#]/)[0], short = address.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const share = (blob, text) => navigator.share({ files: [asFile(blob)], text });
 
   // ---------- the lower part of the menu ----------
   const SAID = { busy: 'Copying to your Google account…', on: 'A copy is in your Google account', tap: 'Google needs a tap to carry on copying', offline: 'You are offline. Changes will be copied later', later: 'Google is not answering. It will try again', full: 'Your Google storage is full, so new changes are only on this device' };
@@ -61,5 +62,5 @@ const Site = (() => {
       install: () => { if (ask) { const p = ask; ask = null; ui.close(); p.prompt(); } else ui.show('install', sheet('Add to your home screen', 'Tap your browser’s Share button, then “Add to Home Screen”.' + (Store.pristine ? '' : ' The app starts empty, so save a backup here first and open it there.'), '<button class="bt go" data-act="close">Got it</button>')); },
     };
   }
-  return { depth, download, canShare, share, foot, actions };
+  return { depth, download, keepFile, address, short, canShare, share, foot, actions };
 })();
