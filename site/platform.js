@@ -25,6 +25,12 @@ const Site = (() => {
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
   const asFile = (b) => new File([b], 'my-plan.jpg', { type: 'image/jpeg' });
   const canShare = (() => { try { return !!navigator.canShare && matchMedia('(pointer:coarse)').matches && navigator.canShare({ files: [asFile(new Blob(['x']))] }); } catch (e) { return false; } })();
+  // On a phone a file goes through the share options (Save to Files and so on), because apps on the home screen cannot download.
+  async function keepFile(blob, name) {
+    const f = new File([blob], name, { type: blob.type });
+    try { if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
+    download(blob, name); return true;
+  }
   const share = (blob, text) => navigator.share({ files: [asFile(blob)], text: text + ' ' + new URL('./', location.href).href.split('?')[0] });
 
   // ---------- the lower part of the menu ----------
@@ -51,8 +57,8 @@ const Site = (() => {
       google: () => { ui.show('google', sheet('Keep a copy with Google?', 'Your plans go in a hidden folder in your own Google Drive, so they follow you to your other devices. This site can’t see anything else in your Drive, and nothing is sent to us.', no + '<button class="bt go" id="gbtn" data-act="glink" disabled>One moment…</button>')); ready(); },
       gnow: () => { if (Sync.state === 'later') Sync.run(); else { ui.show('google', sheet('Carry on copying?', 'Google only gives access for about an hour at a time, so now and then it needs a tap.', no + '<button class="bt go" id="gbtn" data-act="glink" disabled>One moment…</button>')); ready(); } }, glink: link,
       goff: () => { Sync.disconnect(); ui.close(); ui.say('Google disconnected. Your plans are still on this device'); },
-      backup: async () => { download(await Store.backup(), 'goleor-backup.json'); ui.close(); ui.say('Backup saved'); },
-      install: () => { if (ask) { const p = ask; ask = null; ui.close(); p.prompt(); } else ui.show('install', sheet('Add to your home screen', 'Tap your browser’s Share button, then “Add to Home Screen”.', '<button class="bt go" data-act="close">Got it</button>')); },
+      backup: async () => { const done = await keepFile(await Store.backup(), 'goleor-backup.json'); ui.close(); if (done) ui.say('Backup saved'); },
+      install: () => { if (ask) { const p = ask; ask = null; ui.close(); p.prompt(); } else ui.show('install', sheet('Add to your home screen', 'Tap your browser’s Share button, then “Add to Home Screen”.' + (Store.pristine ? '' : ' The app starts empty, so save a backup here first and open it there.'), '<button class="bt go" data-act="close">Got it</button>')); },
     };
   }
   return { depth, download, canShare, share, foot, actions };
