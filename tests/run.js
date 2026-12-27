@@ -76,12 +76,31 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       await act(p, 'menu').tap(); await wait(p, 350); await p.locator('[data-act="sethome"][data-v="2"]').tap(); await wait(p, 900); is('home set to 81 cards leaves on back', await d(), 0); await p.reload(); await wait(p, 900); is('and stays after closing', [await p.locator('#mega').isVisible(), await d()], [true, 0]);
       await act(p, 'share').tap(); await wait(p, 1500); is('the wide view can be shared', await p.evaluate(() => { const g = document.getElementById('card').getContext('2d').getImageData(300, 300, 1, 1).data; return g[3]; }), 255); await shot(p, 'zoom-share'); await p.goBack(); await wait(p, 400); is('back closes sharing', [await p.locator('.sheet').count(), await d()], [0, 0]);
     },
+    async 'step by step from the deepest card'() {
+      const p = await open(); await p.evaluate(() => {
+        const mk = (t, first) => ({ t, d: null, look: null, font: null, kids: first === undefined ? null : Array.from({ length: 8 }, (_, i) => (i ? mk(t + i) : first)) }), r = Store.live()[0];
+        r.root = mk('Top', mk('One', mk('Two', mk('Three', null)))); r.root.look = 'hills'; Store.prefs.intro = 2; Store.prefs.cur = { id: r.id, path: [0, 0, 0] }; Store.touch(r.id); });
+      await p.reload(); await wait(p, 900); is('starts on the deepest card', await mid(p), 'Three');
+      // the card in the middle of the screen, found by where a tap would land
+      const middle = () => p.evaluate(() => { const c = document.getElementById('mega'), e = Mega.hit(c.clientWidth / 2, c.clientHeight / 2); return [e && e.c.name, document.querySelector('[data-act=zoom]').textContent]; }), got = [];
+      for (let i = 0; i < 4; i++) { await act(p, 'zoom').tap(); await wait(p, 900); got.push(await middle()); }
+      is('one step out at a time, up to the whole plan', got, [['Three', 'Zoom out'], ['Two', 'Zoom out'], ['One', 'Zoom out'], ['Top', 'Zoom in']]);
+      await act(p, 'zoom').tap(); await wait(p, 1100); is('then back in to the top card', await mid(p), 'Top'); await act(p, 'zoom').tap(); await wait(p, 900); is('from the top, one step shows everything', await middle(), ['Top', 'Zoom in']);
+    },
     async 'one picture across a card'() {
       const p = await open(); await p.evaluate(() => { const r = Store.live()[0], strip = (n) => { if (n) { n.look = null; (n.kids || []).forEach(strip); } }; r.root.kids.forEach(strip); r.root.kids[1].look = 'santorini'; Store.touch(r.id); });
       await p.evaluate(() => { const d = CanvasRenderingContext2D.prototype.drawImage; window.drawn = []; CanvasRenderingContext2D.prototype.drawImage = function (i, ...a) { if (i.src) window.drawn.push([this.canvas.id, i.src.split('/').pop().replace(/^t-|w?\.jpg$/g, '')]); return d.call(this, i, ...a); }; });
-      const seen = (id) => p.evaluate((x) => { window.drawn = []; Mega.redraw(); return new Promise((ok) => setTimeout(() => ok(window.drawn.filter((q) => q[0] === x).map((q) => q[1]).sort()), 150)); }, id);
-      for (const n of ['9', '81']) { await act(p, 'zoom').tap(); await wait(p, 1000); is('each picture is drawn once over ' + n + ' cards', await seen('mega'), ['hills', 'santorini']); }
-      await p.evaluate(() => { window.drawn = []; }); await act(p, 'share').tap(); await wait(p, 1300); is('and once in the shared picture', await p.evaluate(() => window.drawn.filter((q) => q[0] === 'card').map((q) => q[1]).sort()), ['hills', 'santorini']);
+      const seen = async (id) => { await wait(p, 500); return seen_(id); }, seen_ = (id) => p.evaluate((x) => { window.drawn = []; Mega.redraw(); return new Promise((ok) => setTimeout(() => ok(window.drawn.filter((q) => q[0] === x).map((q) => q[1]).sort()), 150)); }, id);
+      const set = (looks) => p.evaluate((l) => { const r = Store.live()[0]; r.root.look = l[4]; l.forEach((k, i) => { if (i !== 4) r.root.kids[i < 4 ? i : i - 1].look = k; }); Store.touch(r.id); Mega.refresh(); }, looks), H = 'hills', S = 'santorini', G = 'gold', A = 'sahara', R = 'riot', I = 'ink';
+      const run = (x) => x.reduce((o, k) => ({ ...o, [k]: (o[k] || 0) + 1 }), {});
+      for (const n of ['9', '81']) { await act(p, 'zoom').tap(); await wait(p, 1000); is('a picture taken from above is never repeated over ' + n + ' cards', await seen('mega'), ['hills', 'santorini']); }
+      await act(p, 'home').tap(); await wait(p, 900);
+      await act(p, 'zoom').tap(); await wait(p, 1000); await set(Array(9).fill(H)); is('nine alike share one picture', await seen('mega'), [H]);
+      await set([S, S, G, S, S, A, R, I, G]); is('four in a square share one', run(await seen('mega')), { gold: 2, ink: 1, riot: 1, sahara: 1, santorini: 1 }); await shot(p, 'block');
+      await set([G, A, R, I, S, S, G, S, S]); is('wherever the square starts', run(await seen('mega')).santorini, 1);
+      await set([S, S, S, G, A, R, I, G, A]); is('a row is not a square', run(await seen('mega')).santorini, 3);
+      await set([S, S, G, S, S, A, R, I, G]); await act(p, 'zoom').tap(); await wait(p, 1000); is('still one further out', run(await seen('mega')).santorini, 1); await shot(p, 'block81');
+      await p.evaluate(() => { window.drawn = []; }); await act(p, 'share').tap(); await wait(p, 1300); is('and one in the shared picture', run(await p.evaluate(() => window.drawn.filter((q) => q[0] === 'card').map((q) => q[1]))).santorini, 1);
     },
     async 'sharing'() {
       const p = await open(null, phone, () => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = { active: navigator.userActivation.isActive, file: d.files[0].name, type: d.files[0].type, big: d.files[0].size > 50000, text: d.text }; }; });

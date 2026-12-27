@@ -145,7 +145,7 @@ function chrome() {
     + (page === 'list' ? '<span class="name">My plans</span>' : '<span class="name' + (deep ? ' sm' : '') + '"><img src="' + MARK + 'mark-small' + (isDark(st.look) ? '-white' : '') + '.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></span>')
     + (deep ? '<button class="bk" data-act="back" aria-label="Back to ' + esc(up) + '"><svg viewBox="0 0 22 22"><path d="M13.5 4 6.5 11l7 7"/></svg><span>' + esc(up) + '</span></button>' : '')
     + (page === 'board' ? '<button class="ib dots r" data-act="more" aria-label="Options for this ' + WORD + '"><svg viewBox="0 0 22 22"><circle cx="4.5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/><circle cx="17.5" cy="11" r="1.7"/></svg></button>' : '');
-  const [h, z, l, s] = foot.children, home = !sheet && (page === 'mega' ? Mega.whole && Mega.depth === Math.min(prefs.home || 0, Mega.deepest) : page === 'board' && !cur.path.length && !(prefs.home || 0)), last = page === 'mega' && Mega.depth >= Mega.deepest;
+  const [h, z, l, s] = foot.children, home = !sheet && (page === 'mega' ? Mega.whole && Mega.depth === Math.min(prefs.home || 0, Mega.deepest) : page === 'board' && !cur.path.length && !(prefs.home || 0)), last = page === 'mega' && Mega.last;
   h.className = home ? 'cur' : ''; l.className = sheet === 'look' || sheet === 'homes' ? 'cur' : ''; s.className = sheet === 'share' ? 'cur' : ''; z.hidden = l.hidden = s.hidden = page === 'list';
   z.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.500 15.500 5 5M7.500 10.500h6' + (last ? 'M10.500 7.500v6' : '') + '"/></svg>' + (last ? 'Zoom in' : 'Zoom out');
   Site.depth(steps() + (sheet ? 1 : 0), () => { if (sheet) closeSheet(); else if (page === 'mega' && (Mega.whole || Mega.moving)) { if (prefs.home) goHome(); else go(cur.id, []); } else back(); });
@@ -160,19 +160,20 @@ let via = null; // the card that was opened from the mega grid, so Back goes the
 Mega.init({ canvas: megaEl, root, bleed: () => ({ top: stage.offsetTop, height: app.clientHeight }), calm: () => calm.matches, changed: () => { if (page === 'mega') chrome(); },
   card: (id, path) => {
     const n = at(id, path), st = styleAt(id, path), kids = (n && n.kids) || none();
-    return { own: !path.length || st.look !== styleAt(id, path.slice(0, -1)).look, big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
+    return { look: st.look, own: !path.length || st.look !== styleAt(id, path.slice(0, -1)).look, chose: !path.length || !!(n && n.look), big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
       cells: kids.map((k) => k && { t: k.t, f: frac(k), k: full(k) ? 1 : 0 }), only: !kids.some(Boolean), done: path.length > 0 && full(n) };
   },
   enter: (id, path, empty) => { const d = Mega.depth; page = 'board'; go(id, path, 'cut'); via = { path: key(path), d }; chrome(); if (empty != null) setTimeout(() => { if (page === 'board' && !ed) edit(empty < 4 ? empty : empty + 1); }, 60); },
 });
 // hold: a pinch is still going on, so the old card stays in place (unseen) until the fingers lift
-function openMega(d, from, hold) {
+function openMega(d, from, hold, to) {
   commit(); settle(); closeSheet(); hideHint(); via = null; const id = cur.id, was = lay; lay = null; shelf.hidden = true; stage.hidden = false; page = 'mega'; cur = { id, path: [] };
   if (was) { if (hold) { was.style.opacity = 0; was.classList.add('gone'); } else was.remove(); }
-  Mega.open(id, d, from, hold); if (!from && !calm.matches) megaEl.animate([{ opacity: 0 }, { opacity: 1 }], 300); drawSky('fade'); chrome(); remember();
+  Mega.open(id, d, from, hold, to); if (!from && !calm.matches) megaEl.animate([{ opacity: 0 }, { opacity: 1 }], 300); drawSky('fade'); chrome(); remember();
 }
-const outward = () => Math.max(1, cur.path.length + (named(at(cur.id, cur.path)).length ? 1 : 0));
-function zoomStep() { if (page === 'mega') { if (!Mega.whole) Mega.level(Mega.depth); else if (Mega.depth < Mega.deepest) Mega.level(Mega.depth + 1); else goHome(true); } else openMega(outward(), cur.path); }
+// Zooming out of a card shows it among the ones around it, then those among theirs, until the whole plan is on screen.
+function zoomOut(hold) { const p = cur.path; openMega(p.length ? 6 : Mega.first(cur.id), p, hold, named(at(cur.id, p)).length ? p : p.slice(0, -1)); }
+function zoomStep() { if (page === 'mega') { if (!Mega.out()) goHome(true); } else zoomOut(); }
 function goHome(card) { if (prefs.home && !card) { if (page === 'mega') Mega.level(prefs.home); else openMega(prefs.home, page === 'board' ? cur.path : null); } else if (page === 'mega') Mega.enter(Mega.hit_([])); else if (page === 'list') go(cur.id, []); else if (cur.path.length) go(cur.id, [], 'out'); else closeSheet(); }
 const HOMES = [[0, '1 card'], [1, '9 cards'], [2, '81 cards'], [6, 'All']];
 const homes = () => '<p class="lab" id="hl">Home shows</p><div class="seg" role="group" aria-labelledby="hl">' + HOMES.map(([d, t]) => '<button data-act="sethome" data-v="' + d + '" class="' + ((prefs.home || 0) === d ? 'cur' : '') + '" aria-pressed="' + ((prefs.home || 0) === d) + '">' + t + '</button>').join('') + '</div>';
@@ -288,7 +289,7 @@ addEventListener('pointermove', (e) => {
     const m = mid(); lastPinch = Date.now();
     if (!pinch.held) { // still on a card: closing the fingers steps back into the mega grid, opening them goes into a square
       const r = m.d / pinch.d0; if (sheet) return;
-      if (r < 0.93) { openMega(outward(), cur.path, true); pinch.held = true; }
+      if (r < 0.93) { zoomOut(true); pinch.held = true; }
       else if (r > 1.25 && !pinch.done) { pinch.done = true; const i = Math.floor(pinch.y / (stage.clientHeight / 3)) * 3 + Math.floor(pinch.x / (stage.clientWidth / 3)); if (i >= 0 && i < 9 && i !== 4 && at(cur.id, pathOf(i))) go(cur.id, pathOf(i), 'in'); }
     } else { Mega.pan(m.x - pinch.x, m.y - pinch.y); Mega.zoom(m.x, m.y, m.d / pinch.d); }
     Object.assign(pinch, m);
@@ -304,12 +305,12 @@ stage.addEventListener('wheel', (e) => {
   if (sheet || ed) return; e.preventDefault(); const r = stage.getBoundingClientRect(), now = Date.now(); if (now - wheelAt > 300) wheelSum = 0; wheelAt = now;
   const d = clampWheel(e.deltaY * (e.deltaMode === 1 ? 18 : 1) * (e.ctrlKey ? 4 : 1));
   if (page === 'mega') { if (now < wheelRest) return; const inside = Mega.zoom(e.clientX - r.left, e.clientY - r.top, Math.exp(-d / 420)); if (inside) wheelRest = now + 900; clearTimeout(restTimer); restTimer = setTimeout(() => { if (page === 'mega') Mega.rest(); }, 220); return; }
-  if (now < wheelRest) return; wheelSum += d; if (wheelSum > 110) { wheelRest = now + 700; wheelSum = 0; openMega(outward(), cur.path); }
+  if (now < wheelRest) return; wheelSum += d; if (wheelSum > 110) { wheelRest = now + 700; wheelSum = 0; zoomOut(); }
 }, { passive: false });
 let restTimer = 0; const clampWheel = (x) => Math.max(-160, Math.min(160, x));
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => { // Safari's own trackpad pinch
   e.preventDefault(); if (touch.matches || sheet) return; if (t === 'gesturestart') { gs = 1; return; } if (t === 'gestureend') { if (page === 'mega') Mega.rest(); return; }
-  if (page === 'mega') { const r = stage.getBoundingClientRect(); Mega.zoom(e.clientX - r.left, e.clientY - r.top, e.scale / gs); gs = e.scale; } else if (e.scale < 0.9) { gs = e.scale; openMega(outward(), cur.path, true); }
+  if (page === 'mega') { const r = stage.getBoundingClientRect(); Mega.zoom(e.clientX - r.left, e.clientY - r.top, e.scale / gs); gs = e.scale; } else if (e.scale < 0.9) { gs = e.scale; zoomOut(true); }
 }, { passive: false });
 let gs = 1;
 megaEl.addEventListener('click', (e) => { if (Date.now() - lastPinch < 350 || Mega.moving) return; if (sheet) { closeSheet(); return; } const r = stage.getBoundingClientRect(), x = Mega.hit(e.clientX - r.left, e.clientY - r.top); if (x) Mega.enter(x); });
@@ -337,7 +338,7 @@ stage.addEventListener('click', (e) => {
 addEventListener('keydown', (e) => {
   if (e.target.closest('input,textarea')) { if (e.key === 'Escape' && !ed) closeSheet(); return; }
   if (e.key === 'Escape') { if (sheet) closeSheet(); else back(); }
-  else if (!sheet && page !== 'list' && e.key === '-') { if (page === 'board' || Mega.depth < Mega.deepest) zoomStep(); } else if (!sheet && page === 'mega' && (e.key === '+' || e.key === '=')) { if (Mega.depth > 1) Mega.level(Mega.depth - 1); else goHome(true); }
+  else if (!sheet && page !== 'list' && e.key === '-') { if (page === 'board' || !Mega.last) zoomStep(); } else if (!sheet && page === 'mega' && (e.key === '+' || e.key === '=')) { if (Mega.depth > 1) Mega.level(Mega.depth - 1); else goHome(true); }
   else if (!sheet && page === 'board' && e.key === 'ArrowRight') hop(1); else if (!sheet && page === 'board' && e.key === 'ArrowLeft') hop(-1);
 });
 
