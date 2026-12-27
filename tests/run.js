@@ -76,6 +76,13 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       await act(p, 'menu').tap(); await wait(p, 350); await p.locator('[data-act="sethome"][data-v="2"]').tap(); await wait(p, 900); is('home set to 81 cards leaves on back', await d(), 0); await p.reload(); await wait(p, 900); is('and stays after closing', [await p.locator('#mega').isVisible(), await d()], [true, 0]);
       await act(p, 'share').tap(); await wait(p, 1500); is('the wide view can be shared', await p.evaluate(() => { const g = document.getElementById('card').getContext('2d').getImageData(300, 300, 1, 1).data; return g[3]; }), 255); await shot(p, 'zoom-share'); await p.goBack(); await wait(p, 400); is('back closes sharing', [await p.locator('.sheet').count(), await d()], [0, 0]);
     },
+    async 'own photos join up too'() {
+      const p = await open(), f = path.join(SITE, 'art', 'nightw.jpg'); await p.evaluate(() => { const r = Store.live()[0]; ['gold', 'sahara', 'riot', 'ink', 'gold', 'sahara', 'riot', 'ink'].forEach((k, i) => { r.root.kids[i].look = k; }); Store.touch(r.id); });
+      const pick = async (how) => { await act(p, 'look').tap(); await wait(p, 400); await how(); await wait(p, 900); await act(p, 'close').tap(); await wait(p, 200); }, upload = () => p.locator('#photo').setInputFiles(f), again = () => p.locator('.lk[data-v^="ph:"]').first().tap();
+      await pick(upload); for (const [n, how] of [['Mind', upload], ['Travel', again], ['Home', again]]) { await L(p, 'Open ' + n).tap(); await wait(p); await pick(how); await act(p, 'back').tap(); await wait(p); }
+      is('one photo, however it was picked', await p.evaluate(() => Store.photoLooks().length), 1); await act(p, 'look').tap(); await wait(p, 500); await shot(p, 'photo-look'); await act(p, 'close').tap(); await act(p, 'zoom').tap(); await wait(p, 1200); await shot(p, 'photo-block');
+      is('and one picture over the four', await p.evaluate(() => { let n = 0; const d = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (i, ...a) { if (i.src && i.src.startsWith('blob:')) n++; return d.call(this, i, ...a); }; Mega.redraw(); return new Promise((ok) => setTimeout(() => ok(n), 200)); }), 1);
+    },
     async 'step by step from the deepest card'() {
       const p = await open(); await p.evaluate(() => {
         const mk = (t, first) => ({ t, d: null, look: null, font: null, kids: first === undefined ? null : Array.from({ length: 8 }, (_, i) => (i ? mk(t + i) : first)) }), r = Store.live()[0];

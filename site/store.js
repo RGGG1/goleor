@@ -99,6 +99,13 @@ const Store = (() => {
   const io = async (mode, fn) => { const d = await box(); return new Promise((ok, no) => { const t = d.transaction('p', mode), r = fn(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
   const getPhoto = (id) => io('readonly', (s) => s.get(id)), putPhoto = (id, blob) => io('readwrite', (s) => s.put(blob, id)), photoIds = () => io('readonly', (s) => s.getAllKeys());
   function usedPhotos() { const out = new Set(), walk = (n) => { if (!n) return; const m = PHOTO.exec(n.look || ''); if (m) out.add(m[1]); (n.kids || []).forEach(walk); }; live().forEach((p) => walk(p.root)); return out; }
+  function photoLooks() { const out = new Set(), walk = (n) => { if (!n) return; if (PHOTO.test(n.look || '')) out.add(n.look); (n.kids || []).forEach(walk); }; live().forEach((p) => walk(p.root)); return [...out]; }
+  // The same photo picked again is the same picture, so cards that share it can join up.
+  async function sameAs(blob) {
+    const a = new Uint8Array(await blob.arrayBuffer());
+    for (const look of photoLooks()) { const b = await getPhoto(PHOTO.exec(look)[1]).catch(() => null); if (!b || b.size !== blob.size) continue; const c = new Uint8Array(await b.arrayBuffer()); if (a.every((x, i) => x === c[i])) return look; }
+    return null;
+  }
   async function tidyPhotos() { try { const used = usedPhotos(), old = Date.now() - DAY; for (const id of await photoIds()) if (!used.has(id) && bornAt(id) < old) await io('readwrite', (s) => s.delete(id)); } catch (e) { /* no photo storage here */ } }
   async function shrink(file) {
     const url = URL.createObjectURL(file), img = new Image(); img.src = url;
@@ -112,7 +119,7 @@ const Store = (() => {
     return { blob, dark: sum / 144 < 88 };
   }
   async function photo(file) {
-    const { blob, dark } = await shrink(file), id = newId();
+    const { blob, dark } = await shrink(file), id = newId(), twin = await sameAs(blob); if (twin) return { look: twin, uploaded: Promise.resolve(null), kept: true };
     urls.set(id, URL.createObjectURL(blob));
     let kept = true; try { await putPhoto(id, blob); } catch (e) { kept = false; }
     return { look: 'ph:l:' + id + ':' + (dark ? 'd' : 'b'), uploaded: Promise.resolve(null), kept };
@@ -147,7 +154,7 @@ const Store = (() => {
   }
 
   return {
-    plans, prefs, live, load, seed, touch, add, remove, restore, persist, photo, photoUrl, merge, mark, forget, backup, openBackup, getPhoto, putPhoto, photoIds, usedPhotos, bornAt, okId,
+    plans, prefs, live, load, seed, touch, add, remove, restore, persist, photo, photoUrl, merge, mark, forget, backup, openBackup, getPhoto, putPhoto, photoLooks, photoIds, usedPhotos, bornAt, okId,
     on: (f) => { onChange = f; }, onTouch: (f) => { onTouch = f; }, onFail: (f) => { onFail = f; }, onPhoto: (f) => { fetchPhoto = f; },
     get pristine() { return pristine; }, get synced() { return synced; },
   };
