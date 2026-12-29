@@ -45,7 +45,10 @@ Backgrounds are sold through [Polar](https://polar.sh), which takes the payment,
 2. For each background in `site/shop.js`, make a one-time product at its price, with its own **licence key** benefit and no expiry or activation limit.
 3. Make a checkout link for each product.
 4. Put the organisation ID, and each background's checkout link and benefit ID, into `polar` in `site/config.js`. These are public, not secrets. Never put a Polar access token in this repository.
-5. Buy one yourself and type in the code. The check runs from the visitor's browser and has only been tried against a stand-in so far.
+5. For the boards, add two more products with their own licence key benefits: `board` ($4.99, no expiry) and `year` ($25, one-time, with the key expiring after a year). Put them in `items` too, and set `from` to today's date so everybody who already has a board keeps it free. Leave `board` out and nobody is ever asked to pay for a board.
+6. Buy one yourself and type in the code. The check runs from the visitor's browser and has only been tried against a stand-in so far.
+
+With `board` set, one board is free for a week with 10 backgrounds. After that it can be seen, shared, backed up and deleted but not changed until it is saved. Own photos, the other backgrounds, repeats, streaks, reminders and a second board ask for payment from the start. The popup comes up by itself at most four times and never twice in a day; see `PITCH` in `site/app.js`. Its wording is passed to Polar as `utm_content`, so the sales list shows which one worked. See them all at `/?preview=pay`.
 
 A background that is already on someone's plan, or came from a friend's link, stays open for them.
 

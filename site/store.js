@@ -46,7 +46,8 @@ const Store = (() => {
     const arr = (x) => (Array.isArray(x) ? x : []);
     ['own', 'gifts'].forEach((k) => { if (arr(o[k]).length) prefs[k] = [...new Set([...arr(prefs[k]), ...o[k]])]; });
     if (arr(o.got).length) { const mine = arr(prefs.got); prefs.got = [...mine, ...o.got.filter((x) => x && !mine.some((y) => y.n === x.n))]; }
-    if (o.inv) prefs.inv = o.inv; if (o.from) { if (prefs.from) { ['ask', 'sent'].forEach((k) => { if (o.from[k]) prefs.from[k] = 1; }); } else prefs.from = o.from; }
+    if (arr(o.codes).length) prefs.codes = [...new Set([...arr(prefs.codes), ...o.codes])]; if (o.early) prefs.early = 1; if (o.year) prefs.year = Math.max(prefs.year || 0, o.year); if (o.trial) prefs.trial = Math.min(prefs.trial || Infinity, o.trial);
+    if (o.nag && (!prefs.nag || o.nag.n > prefs.nag.n)) prefs.nag = o.nag; if (o.inv) prefs.inv = o.inv; if (o.from) { if (prefs.from) { ['ask', 'sent'].forEach((k) => { if (o.from[k]) prefs.from[k] = 1; }); } else prefs.from = o.from; }
   }
   // Another tab may have saved since we last looked: take whatever is newer there before writing.
   function absorb() {

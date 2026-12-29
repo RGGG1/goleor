@@ -143,3 +143,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 
 /* inviting a friend */
 .sheet.inv .wl{margin-top:22px;display:block}.won{display:flex;gap:8px;margin:14px 0 6px}.won .th{width:44px;height:58px;margin:0;border-radius:6px}.sheet .code{margin:16px 0 0;font:700 30px/1.2 "Alegreya Sans",sans-serif;letter-spacing:3px;text-align:center;color:#25613c;user-select:text;-webkit-user-select:text}
+
+/* "save your board" */
+.buy .all{grid-column:1/-1}.pitch .shot{width:92px}.pitch .shot .tx{font-size:7px!important}.pitch .shot .full::before{width:5px;height:5px}.pitch ul,.pitch .ends,.pitch .mid,.pitch .pre{grid-column:1/-1}.pitch ul{list-style:none;margin:12px 0 0;padding:0;font-size:17px;line-height:1.3}.pitch li{padding:5px 0 5px 28px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%232f6b46' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.500 10.500 4.500 4.500 8.500-10'/%3E%3C/svg%3E") 0 7px/19px no-repeat}
+.pitch .mid{justify-self:center;margin-top:4px}.pitch .ends{display:flex;justify-content:space-between}.pitch .pre{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:15px}

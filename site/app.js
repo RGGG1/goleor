@@ -249,6 +249,7 @@ over.addEventListener('focusout', (e) => { if (e.target.closest('.fld')) drop();
 function wrapped(text, w, fam, size) { mc.font = '700 ' + size + ' "' + fam + '"'; return wrap(text.split(' '), w).length; }
 const pathOf = (i) => (i === 4 ? cur.path : [...cur.path, kid(i)]);
 function edit(i, auto) {
+  if (shut()) return;
   commit(); hideHint(); const c = lay.children[i], n = at(cur.id, pathOf(i)), a = document.createElement('textarea'), me = at(cur.id, cur.path), tip = n || i === 4 ? '' : idea(cur.path, (me && me.kids) || none(), kid(i), me), asks = !!(tip && me.ask);
   a.value = n ? n.t : asks ? tip + ': ' : tip; if (i === 4) a.placeholder = cur.path.length ? 'What is it for?' : ASK; a.maxLength = 80; a.rows = 1; a.setAttribute('aria-label', i === 4 ? 'Name' : 'Square ' + (kid(i) + 1)); a.setAttribute('enterkeyhint', 'next'); a.autocomplete = 'off';
   // a suggestion reached with Enter only stays if Enter is pressed again
@@ -268,7 +269,7 @@ function commit() {
     else if (n && !t && p.length && !count(n) && i !== 4) { put(where.id, p, null); Store.touch(where.id); }
     else if (n && !t && !p.length && n.t) { n.t = ''; Store.touch(where.id); }
   }
-  if (lay && lay.contains(cell)) fill(lay); setTimeout(askThanks, 700);
+  if (lay && lay.contains(cell)) fill(lay); setTimeout(() => { askThanks(); nag(); }, 700);
 }
 function nextEmpty(i) { const me = at(cur.id, cur.path), ks = (me && me.kids) || none(), from = i === 4 ? 0 : kid(i) + 1; for (let q = 0; q < 8; q++) { const j = (from + q) % 8; if (!ks[j]) { edit(j < 4 ? j : j + 1, true); return; } } }
 
@@ -280,6 +281,7 @@ function flip(id, p) {
 }
 function cheer(hits) { const n = hits[0], s = n && Habits.streak(n).now; if (s > 1) say(title(n) + ': ' + Habits.span(s, n.rep) + ' in a row'); }
 function tick(i) {
+  if (shut()) return;
   freshen(); const p = pathOf(i), n = at(cur.id, p); if (!n) return; hideHint();
   const { was, hits } = flip(cur.id, p); fill(lay);
   if (was) return; cheer(hits);
@@ -287,6 +289,7 @@ function tick(i) {
 }
 // Clears the ticks on this card so it can be used again. A square that was finished by what is inside it is cleared inside too; other squares keep what they hold.
 function clearTicks() {
+  if (shut()) return;
   const { id, path } = cur, was = [], clear = (n, p) => { if (n.d === true) { was.push([p, true]); n.d = null; } if (full(n)) (n.kids || []).forEach((k, i) => k && clear(k, [...p, i])); };
   ((at(id, path) || {}).kids || []).forEach((n, i) => { if (full(n)) clear(n, [...path, i]); }); if (!was.length) return;
   hideHint(); Store.touch(id); fill(lay);
@@ -370,7 +373,7 @@ addEventListener('keydown', (e) => {
 
 // ---------- sheets ----------
 let tg = null, hide = false;
-function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = 2; Store.persist(); if (afterFilm) { setTimeout(afterFilm, 300); afterFilm = null; } } sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
+function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop(); film = null; prefs.intro = 2; Store.persist(); if (afterFilm) { setTimeout(afterFilm, 300); afterFilm = null; } } if (sheet === 'pitch') pre = -1; sheet = null; tg = null; over.innerHTML = ''; stage.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); chrome(); }
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
   toastEl.hidden = true;
@@ -385,6 +388,7 @@ function intro() {
     onCaption: (t) => { $('cap').textContent = t; }, onEnd: () => { $('begin').className = 'bt go'; } });
 }
 function options(id, path, i) {
+  if (path.length && shut(id)) return;
   tg = { id, path }; const n = at(id, path); hideHint();
   show('opts', '<section class="sheet"><input class="fld" id="rename" maxlength="80" aria-label="Name" value="' + esc(n.t) + '"><textarea class="fld note" id="note" maxlength="1000" rows="' + Math.min(5, Math.max(1, (n.note || '').split('\n').length)) + '" placeholder="Add a note" aria-label="Note">' + esc(n.note || '') + '</textarea><p class="lab" id="rl">Start fresh</p><div class="seg" role="group" aria-labelledby="rl">' + [['', 'Never'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="rep" data-v="' + k + '">' + t + '</button>').join('') + '</div><p class="st" id="st"></p>'
     + '<label class="due">Due by<input type="date" id="due" min="2000-01-01" max="2199-12-31" value="' + (n.due || '') + '"></label><div class="row wrap"><button class="bt" data-act="remind">Remind me</button><button class="bt" data-act="optlook">Change its look</button><button class="bt red" data-act="ask">Delete</button></div><div class="row"><button class="bt go" data-act="optdone">Done</button></div></section>'); drawRep(n);
@@ -399,7 +403,7 @@ function drawRep(n) {
   const s = Habits.streak(n), e = n.rep; $('st').textContent = !e ? 'Ticks stay until you clear them.' : 'Ticks clear ' + { day: 'every night', week: 'every Monday', month: 'on the 1st', year: 'on 1 January' }[e] + '. ' + (s.best ? 'Streak: ' + Habits.span(s.now, e) + '. Best: ' + s.best + '.' : 'Finish it each ' + Habits.EVERY[e][1] + ' to build a streak.');
 }
 function setRep(v) {
-  const { id, path } = tg, n = at(id, path); if (!n) return; Habits.set(n, v, new Date(), full); Store.touch(id); drawRep(n);
+  const { id, path } = tg, n = at(id, path); if (!n) return; if (v && v !== n.rep && Pay.state(id) !== 'full') { pitch('streak', id); return; } Habits.set(n, v, new Date(), full); Store.touch(id); drawRep(n);
   if (lay && !ed) { const s = stage.querySelector('.sel'); fill(lay); if (s) s.classList.add('sel'); }
 }
 function ask() {
@@ -423,16 +427,16 @@ function lookSheet() {
   if (page === 'mega') { show('homes', '<section class="sheet"><div class="hd0"><button class="lnk" data-act="close">Done</button></div>' + homes() + '</section>', false); return; }
   tg = { id: cur.id, path: cur.path }; const n = at(cur.id, cur.path), st = styleAt(cur.id, cur.path), ph = isPhoto(st.look), keep = over.querySelector('.lks'), x = keep ? keep.scrollLeft : null;
   const own = cur.path.length && n && (n.look || n.font), mine = tg;
-  const tile = (k) => '<button class="lk' + (st.look === k ? ' cur' : '') + '" data-act="scene" data-v="' + k + '" aria-pressed="' + (st.look === k) + '"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + (isPhoto(k) ? 'Photo' : SCENES[k][0]) + (isPhoto(k) || Pay.has(k) ? '' : '<small>' + Pay.price(k) + '</small>') + '</button>';
-  const html = '<section class="sheet lookp"' + (sheet === 'look' ? ' style="animation:none"' : '') + '><div class="hd"><h2>' + esc(title(n)) + '</h2><button class="lnk" data-act="close">Done</button></div><div class="grp">' + GROUPS.map((x) => '<button data-act="group" data-v="' + x[1][0] + '">' + x[0] + '</button>').join('') + '</div><div class="lks"><label class="lk up"><span class="th"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span>Add photo<input type="file" id="photo" accept="image/*"></label>'
+  const tile = (k) => '<button class="lk' + (st.look === k ? ' cur' : '') + '" data-act="scene" data-v="' + k + '" aria-pressed="' + (st.look === k) + '"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + (isPhoto(k) ? 'Photo' : SCENES[k][0]) + (isPhoto(k) ? '' : !Pay.has(k) ? '<small>' + Pay.price(k) + '</small>' : !Pay.scene(k, cur.id) ? '<small>🔒</small>' : '') + '</button>';
+  const html = '<section class="sheet lookp"' + (sheet === 'look' ? ' style="animation:none"' : '') + '><div class="hd"><h2>' + esc(title(n)) + '</h2><button class="lnk" data-act="close">Done</button></div><div class="grp">' + GROUPS.map((x) => '<button data-act="group" data-v="' + x[1][0] + '">' + x[0] + '</button>').join('') + '</div><div class="lks">' + (Pay.state(cur.id) === 'full' ? '<label class="lk up"><span class="th"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span>Add photo<input type="file" id="photo" accept="image/*"></label>' : '<button class="lk up" data-act="pitch" data-v="photo"><span class="th"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span>Add photo<small>🔒</small></button>')
     + Store.photoLooks().map(tile).join('') + (!ph && !GROUPS.some((x) => x[1].includes(st.look)) ? tile(st.look) : '') + GROUPS.map((x) => x[1].map(tile).join('')).join('')
     + '</div><div class="fts">' + [['serif', 'Book'], ['sans', 'Plain'], ['hand', 'Hand']].map(([k, t]) => '<button class="ft f-' + k + (st.font === k ? ' cur' : '') + '" data-act="font" data-v="' + k + '" aria-pressed="' + (st.font === k) + '">' + t + '</button>').join('') + (own ? '<button class="lnk" data-act="match">Match the one above</button>' : '') + '</div></section>';
   show('look', html, false); tg = mine; const s = over.querySelector('.lks'), c = s.querySelector('.cur'); s.scrollLeft = x != null ? x : c ? Math.max(0, c.offsetLeft - 100) : 0;
   const mark = () => { const w = [...s.querySelectorAll('.lk[data-v]')], e = w.find((x) => x.offsetLeft + 35 > s.scrollLeft + 10) || w[0], end = s.scrollLeft + s.clientWidth > s.scrollWidth - 12, n = end ? GROUPS.length - 1 : Math.max(0, GROUPS.findIndex((x) => x[1].includes(e.dataset.v))); over.querySelectorAll('.grp button').forEach((b, i) => { b.className = i === n ? 'cur' : ''; }); };
   s.onscroll = mark; mark();
-  $('photo').onchange = (e) => usePhoto(e.target.files[0]);
+  if ($('photo')) $('photo').onchange = (e) => usePhoto(e.target.files[0]);
 }
-function setLook(o) { const n = at(cur.id, cur.path); Object.assign(n, o); Store.touch(cur.id); settle(); fill(lay); drawSky('fade'); lookSheet(); }
+function setLook(o) { if (shut()) return; const n = at(cur.id, cur.path); Object.assign(n, o); Store.touch(cur.id); settle(); fill(lay); drawSky('fade'); lookSheet(); }
 async function usePhoto(file) {
   if (!file) return; const where = cur, n = at(where.id, where.path); say('Adding your photo');
   let p; try { p = await Store.photo(file); } catch (e) { say('That file could not be opened as a photo'); return; }
@@ -479,6 +483,7 @@ function drawList() {
 function openList() { commit(); settle(); closeSheet(); via = null; if (Mega.on) Mega.close(); page = 'list'; cur = { id: cur.id, path: [] }; if (lay) { lay.remove(); lay = null; } stage.hidden = true; shelf.hidden = false; drawSky('fade'); chrome(); drawList(); }
 function newPlan() {
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank) { go(blank.id, []); edit(4); return; }
+  if (!Pay.room()) { pitch('more'); return; }
   const used = Store.live().map((p) => p.root.look), given = (prefs.gifts || []).find((l) => EXTRA.includes(l) && !used.includes(l)), look = given || PLACES.find((l) => !used.includes(l)) || PLACES[Store.live().length % PLACES.length];
   const id = Store.add(mk('', false, look, none())); go(id, []); edit(4);
 }
@@ -498,6 +503,7 @@ function freshen() { if (hour !== Alive.phase()) { hour = Alive.phase(); if (pag
 
 // ---------- reminders: they go in the phone's own calendar, so they work while this site is closed ----------
 function remindSheet() {
+  if (Pay.state(tg.id) !== 'full') { pitch('remind', tg.id); return; }
   const keep = tg, n = at(tg.id, tg.path), e = n.rem ? n.rem.e : n.rep || '', time = n.rem ? n.rem.t : prefs.time || '09:00', next = n.rem && Habits.next(n.rem, new Date()); let d = new Date(); const [h, m] = time.split(':').map(Number);
   if (next) d = next; else if (n.due && left(n.due) >= 0) d = Habits.date(n.due); else if (d.getHours() * 60 + d.getMinutes() >= h * 60 + m) d.setDate(d.getDate() + 1);
   show('remind', '<section class="sheet"><h2>Remind me: ' + esc(title(n)) + '</h2><div class="two"><label class="wl">Day<input class="fld" type="date" id="rday" value="' + Habits.iso(d) + '"></label><label class="wl">Time<input class="fld" type="time" id="rtime" value="' + time + '"></label></div><div class="seg" role="group" aria-label="How often">' + [['', 'Once'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="every" data-v="' + k + '">' + t + '</button>').join('') + '</div><p class="ring">Want your phone to ring? Add it to your calendar too.</p><div class="row ringers"><button class="bt" data-act="togoogle">Google Calendar</button><button class="bt" data-act="tocal">Apple or Outlook</button></div><div class="row"><button class="bt go" data-act="setrem">Done</button></div></section>'); tg = keep; drawEvery(e);
@@ -536,7 +542,7 @@ function todaySheet() {
     + cards.map(([n, id, p, ks]) => '<h3>' + esc(title(n)) + '<small>' + run(n) + '</small></h3>' + ks.map(([k, q]) => item(k, id, q)).join('')).join('');
   long('today', new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), html || '<p class="none">Nothing here yet. Hold any square and choose Daily or Weekly under “Start fresh”, or give it a due date, and it shows up here.</p><div class="row"><button class="bt go" data-act="store">See ready-made plans</button></div>');
 }
-function tickHere(v) { const [id, s] = v.split('/'), p = s ? s.split('.').map(Number) : []; if (!at(id, p)) return; freshen(); const { was, hits } = flip(id, p); if (lay && !ed) fill(lay); if (page === 'mega') Mega.refresh(); if (page === 'list') drawList(); todaySheet(); if (!was) cheer(hits); }
+function tickHere(v) { const [id, s] = v.split('/'), p = s ? s.split('.').map(Number) : []; if (!at(id, p) || shut(id)) return; freshen(); const { was, hits } = flip(id, p); if (lay && !ed) fill(lay); if (page === 'mega') Mega.refresh(); if (page === 'list') drawList(); todaySheet(); if (!was) cheer(hits); }
 function goTo(id, p) { const n = at(id, p); if (!n) return; go(id, named(n).length || !p.length ? p : p.slice(0, -1)); }
 function findSheet() {
   long('find', 'Find', '<input class="fld" id="q" type="search" placeholder="A square, a plan or a note" aria-label="What to find" autocomplete="off"><div id="hits"></div>');
@@ -580,10 +586,11 @@ function buySheet(k) {
 }
 async function unlock(k) {
   const code = $('code').value.trim(); if (!code) { say('Type the code from your email'); return; } let got; try { got = await Pay.redeem(code); } catch (e) { say('The code could not be checked. Try again in a moment'); return; }
-  if (!got.length) { say('That code did not work'); return; } if (got.includes(k)) wear(k); else { closeSheet(); say(got.map((l) => SCENES[l][0]).join(', ') + ' is open. Find it in Look'); }
+  if (!got.length) { say('That code did not work'); return; } if (got.includes('board') || got.includes('year')) { closeSheet(); redraw(); puffs(4, true); say(got.includes('year') ? 'Every board is yours for a year' : 'Saved. This board is yours to keep'); return; } if (got.includes(k)) wear(k); else { closeSheet(); say(got.map((l) => SCENES[l][0]).join(', ') + ' is open. Find it in Look'); }
 }
 function wear(k) { if (!Pay.has(k)) { buySheet(k); return; } closeSheet(); if (page !== 'board') go(cur.id, cur.path); const { id, path } = cur, n = at(id, path), was = n.look; setLook({ look: k }); say(SCENES[k][0] + ' is on ' + title(n), () => { n.look = was; Store.touch(id); if (sheet === 'look') closeSheet(); redraw(); }); }
 function usePlan(i) {
+  if (!Pay.room()) { pitch('more'); return; }
   const o = Shop.plans[i], id = Store.add(grow(o)); go(id, []);
   say(o.t + ' is in My plans', () => { Store.remove(id); if (!Store.live().length) Store.add(mk('', false, 'hills', none())); if (cur.id === id) go(Store.live()[0].id, []); });
 }
@@ -596,6 +603,41 @@ function openGift() {
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank && !Store.pristine) { blank.root.look = k; Store.touch(blank.id); }
   if (Store.pristine) { const id = Store.add(mk('', false, k, none())); prefs.cur = { id, path: [] }; } Store.persist(); return 'The ' + SCENES[k][0] + ' background';
 }
+
+// ---------- "save your board": see pay.js for what is open to whom ----------
+// Every line here has to stay true: after the free week a board can still be seen, shared, backed up and deleted, but not changed.
+const PITCH = {
+  save: ['Save your board', () => 'It’s taking shape. Make it yours for good.', 'Save my board for $4.99'],
+  keeper: ['This one’s a keeper', () => 'You’ve started something good here. Keep it going past ' + endDay() + '.', 'Keep it for $4.99'],
+  coffee: ['One coffee, one better year', () => 'Your free week ends on ' + endDay() + '. Pay once and this board is yours.', 'Save it for $4.99'],
+  photo: ['Make it look like your life', () => 'Put your own photos behind your plans.', 'Use my photos for $4.99'],
+  lose: ['Don’t lose your board', () => 'Your free week ends on ' + endDay() + '. After that you can look at it, but not change or tick it.', 'Save my board for $4.99'],
+  streak: ['Start a streak that sticks', () => 'Cards that clear themselves every day, week or month, and count how long you’ve kept it up.', 'Start my streak for $4.99'],
+  over: ['Your free week is up', () => 'Your board is still here to look at. Save it to carry on ticking and changing it.', 'Carry on for $4.99'],
+  back: ['Pick up where you left off', () => 'You’ve ticked ' + ticked() + ' so far. Save your board to keep going.', 'Keep going for $4.99'],
+  scenes: ['Dress it up', () => 'Open ' + Pay.more + ' more places, patterns and wild ones, on as many cards as you like.', 'Open them all for $4.99'],
+  remind: ['Never miss the day', () => 'Set reminders on any square, once or on repeat.', 'Set reminders for $4.99'],
+  more: ['Room for another board?', () => 'You have one already. Save it to keep it, or go for a year of as many as you like.', 'Save this one for $4.99'],
+};
+// The four times it comes up by itself, at most once a day. Each has two wordings and a device gets one of them at random.
+const ASKS = [['save', 'keeper'], ['coffee', 'photo'], ['lose', 'streak'], ['over', 'back']], DAYS = 864e5; let pre = -1;
+const endDay = () => { const t = pre < 0 ? Pay.ends() : Date.now() + 2 * DAYS; return new Date(t).toLocaleDateString(undefined, t - Date.now() > 5 * DAYS ? { day: 'numeric', month: 'long' } : { weekday: 'long' }); };
+const ticked = () => { let n = 0; every((x, id, p) => { if (p.length && full(x)) n++; }); return n === 1 ? 'one square' : n + ' squares'; };
+function pitch(k, id = cur.id) {
+  const [h, body, go_] = PITCH[k], live = pre < 0, one = live ? Pay.pay('board', k) : '', year = live ? Pay.pay('year', k) : ''; if (live && !Pay.selling) return;
+  const buy = (cls, href, t) => (live ? '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + t + '</a>' : '<button class="' + cls + '" data-act="nobuy">' + t + '</button>');
+  show('pitch', '<section class="sheet buy pitch">' + (live ? '' : '<p class="pre">Preview, wording ' + (pre + 1) + ' of ' + Object.keys(PITCH).length + '<button class="lnk" data-act="pitchnext">Next one</button></p>') + '<span class="shot">' + mini(root(id) ? id : cur.id) + '</span><div><h2>' + h + '</h2><p>' + body() + '</p></div><ul><li>This board, for good. Pay once</li><li>' + Pay.more + ' more backgrounds, and your own photos</li><li>Daily, weekly and monthly refresh, with streaks</li><li>Reminders on any square</li></ul><div class="row">' + buy('bt go', one, go_) + '</div>' + (year || !live ? buy('lnk mid', year, 'Or every board for a year, $25') : '') + '<div class="ends"><button class="lnk" data-act="havecode">I have a code</button><button class="lnk" data-act="close">Not now</button></div></section>');
+}
+function codeSheet() { if (pre >= 0) { ACT.nobuy(); return; } show('code', '<section class="sheet buy"><div class="all"><h2>Type your code</h2><p>It’s in the email you got when you paid. It works on each of your own devices.</p></div><input class="fld" id="code" placeholder="Your code" aria-label="Your code" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button class="bt go" data-act="unlock">Use my code</button></div></section>'); }
+function shut(id = cur.id) { if (Pay.state(id) !== 'over') return false; pitch('over', id); return true; }
+function nag() {
+  if (!Pay.selling || ed || sheet || page !== 'board' || Store.pristine) return; const s = Pay.state(cur.id); if (s === 'full') return;
+  const g = prefs.nag || { n: 0, t: 0 }, day_ = 7 - (Pay.ends() - Date.now()) / DAYS; let n = s === 'over' ? Math.max(3, g.n) : g.n, filled = 0; every((x, id, p) => { if (p.length && x.t && id === cur.id) filled++; });
+  if (n > 3 || Date.now() - g.t < DAYS || !(n === 0 ? filled >= 5 : n === 1 ? day_ >= 3 : n === 2 ? day_ >= 5 : s === 'over')) return;
+  prefs.nag = { n: n + 1, t: Date.now() }; Store.persist(); pitch(ASKS[n][Math.random() < 0.5 ? 0 : 1]);
+}
+// ?preview=pay goes through every wording without anything being for sale.
+function preview(step) { pre = (pre + step) % Object.keys(PITCH).length; pitch(Object.keys(PITCH)[pre]); }
 
 // ---------- inviting: see invite.js ----------
 const pic = (l) => '<span class="th" style="background-image:url(' + thumb(l) + ')"></span>';
@@ -631,7 +673,7 @@ const ACT = {
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
   rep: setRep, remind: remindSheet, every: drawEvery, setrem: () => setReminder(), tocal: () => setReminder('file'), togoogle: () => setReminder('google'), optdone: () => { const fresh = $('due').value && $('due').value !== $('due').defaultValue; closeSheet(); if (fresh) saved(); }, today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
-  scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else setLook({ look: v }); }, unlock, invite: inviteSheet, thank: thankSheet, sendinv: sendInvite, sendthx: sendThanks, claim: () => claimed($('tcode').value), copycode: async (v) => { try { await navigator.clipboard.writeText(v); say('Copied'); } catch (e) { say('Write it down: ' + v); } }, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
+  scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else if (!isPhoto(v) && !Pay.scene(v, cur.id)) pitch('scenes'); else setLook({ look: v }); }, unlock, pitch: (v) => pitch(v), pitchnext: () => preview(1), nobuy: () => say('This is a preview. Nothing is for sale yet'), havecode: codeSheet, invite: inviteSheet, thank: thankSheet, sendinv: sendInvite, sendthx: sendThanks, claim: () => claimed($('tcode').value), copycode: async (v) => { try { await navigator.clipboard.writeText(v); say('Copied'); } catch (e) { say('Write it down: ' + v); } }, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
   copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
 };
@@ -666,6 +708,7 @@ const thanked = new URLSearchParams(location.search).get('thanks'); if (thanked)
 rollAll(); const gifted = openGift(), film_ = prefs.intro; start(!known && !gifted && !thanked);
 if (thanked) { if (sheet === 'intro') { closeSheet(); prefs.intro = film_; Store.persist(); } claimed(thanked); }
 if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
+if (new URLSearchParams(location.search).get('preview') === 'pay') { history.replaceState(history.state, '', location.pathname); if (sheet) { const was = film_; closeSheet(); prefs.intro = was; Store.persist(); } preview(1); } else setTimeout(nag, 2500);
 Alive.run($('live'), () => (page === 'board' && living ? { look: living, done: frac(at(cur.id, cur.path)), wide: wide() } : null), () => calm.matches);
 setInterval(freshen, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); }); addEventListener('pageshow', freshen);
 if (document.fonts) document.fonts.ready.then(() => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
