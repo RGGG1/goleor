@@ -36,6 +36,16 @@ const Habits = (() => {
     for (const x of l) { run = last && before(n.rep, x) === last ? run + 1 : 1; last = x; best = Math.max(best, run); }
     return { now, best };
   }
+  // the last few periods, oldest first: was the card finished in each?
+  function recent(n, many) { const l = new Set(done(n)), out = []; let k = n.on; for (let i = 0; i < many; i++) { out.unshift(l.has(k)); k = before(n.rep, k); } return out; }
+  const total = (n) => Object.values(n.log || {}).reduce((t, l) => t + l.length, 0);
+  // When a reminder next goes off, or null. Like a calendar, "the 31st" skips the months that have none.
+  function next(r, now) {
+    const first = date(r.d), [h, m] = r.t.split(':').map(Number); first.setHours(h, m); if (first >= now) return first; if (!r.e) return null;
+    const step = r.e === 'week' ? 7 : 1, days = r.e === 'day' || r.e === 'week'; let i = days ? Math.max(0, Math.floor((now - first) / 864e5 / step) - 1) : Math.max(0, r.e === 'year' ? now.getFullYear() - first.getFullYear() : (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth());
+    for (let q = 0; q < 60; q++, i++) { const d = days ? new Date(first.getFullYear(), first.getMonth(), first.getDate() + i * step, h, m) : new Date(first.getFullYear() + (r.e === 'year' ? i : 0), first.getMonth() + (r.e === 'month' ? i : 0), first.getDate(), h, m); if (d >= now && (days || d.getDate() === first.getDate())) return d; }
+    return null;
+  }
   const span = (n, e) => n + ' ' + EVERY[e][1] + (n === 1 ? '' : 's');
 
   // ---------- reminders ----------
@@ -53,5 +63,5 @@ const Habits = (() => {
     const q = new URLSearchParams({ action: 'TEMPLATE', text: title, dates: stamp(at) + '/' + stamp(new Date(at.getTime() + 9e5)), details: [note, link].filter(Boolean).join('\n') }); if (every) q.set('recur', 'RRULE:' + RULE[every]);
     return 'https://calendar.google.com/calendar/render?' + q;
   }
-  return { EVERY, iso, date, start, before, roll, set, watch, streak, span, calendar, google };
+  return { EVERY, iso, date, start, before, roll, set, watch, streak, recent, total, next, span, calendar, google };
 })();

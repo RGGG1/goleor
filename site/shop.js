@@ -1,6 +1,8 @@
-// What is in the store. Everything in it is free for now: nothing here is locked.
+// What is in the store. pay.js decides if a background is open to this person: until payments are switched on, all of them are.
 const Shop = {
-  packs: [['Golden hour', ['holland', 'venice', 'arizona', 'lighthouse']], ['After dark', ['orbit', 'blossom', 'koi', 'jungle']]],
+  // name, price in dollars, pictures. "In motion" moves; "Alive" also answers to ticks or to the time of day.
+  packs: [['Golden hour', '1.99', ['holland', 'venice', 'arizona', 'lighthouse']], ['In motion', '4.99', ['orbit', 'blossom', 'koi', 'jungle']], ['Alive', '24.99', ['tree', 'lanterns', 'valley']]],
+  about: { tree: 'Every tick brings it into blossom', lanterns: 'Every tick sends up more lanterns', valley: 'Follows the real time of day' },
   // t: name, look: picture, rep: how often it starts fresh, kids: up to eight squares, each a name or another card,
   // ask: eight questions to fill in instead of kids
   plans: [
@@ -16,6 +18,7 @@ const Shop = {
     { t: 'Sort my money', look: 'gold', kids: [{ t: 'Look at the numbers', rep: 'month' }, { t: 'Move money to savings', rep: 'month' }, 'Cancel what I don’t use', 'Clear the card', 'Three months put by', 'Start a pension', 'Write a will', 'Something fun'] },
     { t: 'Calm the mind', look: 'koi', kids: [{ t: 'Meditate', rep: 'day' }, { t: 'Go outside', rep: 'day' }, { t: 'Write a page', rep: 'day' }, { t: 'Phone off by ten', rep: 'day' }, { t: 'See a friend', rep: 'week' }, { t: 'A slow Sunday', rep: 'week' }, 'Learn to say no', 'Ask for help'] },
     { t: 'About me', look: 'havana', ask: ['Perfect Sunday', 'I laugh at', 'I’m learning', 'Comfort food', 'Best trip', 'I’m looking for', 'Never again', 'First date idea'] },
+    { t: 'Looking for', look: 'blossom', ask: ['Height', 'Eyes', 'Hair', 'Age', 'Lives to', 'Never', 'Makes me laugh', 'First date'] },
     { t: 'Perfect guy', look: 'neon', ask: ['Height', 'Salary', 'Location', 'Hair colour', 'Eye colour', 'Sense of humour', 'Weekends', 'Deal breaker'] },
     { t: 'Perfect girl', look: 'silk', ask: ['Height', 'Salary', 'Location', 'Hair colour', 'Eye colour', 'Sense of humour', 'Weekends', 'Deal breaker'] },
     { t: 'A year of firsts', look: 'orbit', kids: ['See', 'Make', 'Learn', 'Taste', 'Give', 'Try', 'Meet', 'Be'].map((t) => ({ t, kids: [] })) },

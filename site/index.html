@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Goleor - Abundance Boards</title>
 <meta name="description" content="Plan the life you want, nine squares at a time. Put a goal in the middle, open any square into nine more, and tick things off. Free, no login, and your plans stay on your device.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://www.googleapis.com https://api.polar.sh https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#e9ecdc">
 <meta property="og:title" content="Goleor - Abundance Boards">
@@ -23,6 +23,7 @@
 <body>
 <div id="app">
   <div id="sky" aria-hidden="true"></div>
+  <canvas id="live" aria-hidden="true"></canvas>
   <header id="top"></header>
   <main id="stage"><canvas id="mega" hidden role="img" aria-label="Every card in this plan"></canvas></main>
   <main id="shelf" hidden></main>
@@ -47,6 +48,8 @@
 <script src="intro.js"></script>
 <script src="habits.js"></script>
 <script src="shop.js"></script>
+<script src="pay.js"></script>
+<script src="alive.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

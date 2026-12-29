@@ -17,11 +17,12 @@ const SCENES = {
   riot: ['Riot', '#bc797d', '#111111', 'b'], spray: ['Spray', '#6f5a58', '#c0186a', 'db'], neon: ['Neon', '#4f2f5b', '#b3166f', 'db'], scribble: ['Scribble', '#d2bfb3', '#2347c9', 'b'],
   holland: ['Holland', '#c7b6aa', '#a8323e', 'b'], venice: ['Venice', '#ad9299', '#2f4f78', 'b'], arizona: ['Arizona', '#b37270', '#7a2f5a'], lighthouse: ['Lighthouse', '#72939d', '#b5342e'],
   orbit: ['Space', '#615a7f', '#b8542f', 'd'], blossom: ['Blossom', '#7d6c8b', '#a83a66', 'd'], koi: ['Koi', '#496e6b', '#c8482a', 'd'], jungle: ['Jungle', '#4b8073', '#1f6a4a', 'd'],
+  tree: ['Growing tree', '#b2bda5', '#8a3a58'], lanterns: ['Lantern lake', '#434073', '#b84f24', 'd'], valley: ['Living valley', '#93bcb1', '#a8432c'],
   // earlier pictures: kept for plans that already use them, not offered for new ones
   heather: ['Heather', '#a48c9c', '#6b4070', 'b'], night: ['Night', '#465860', '#8a5a22', 'd'], bamboo: ['Bamboo', '#a3bb9d', '#2f6b46', 'b'], kyoto: ['Kyoto', '#605a6e', '#be3a28', 'd'],
 };
 const PLACES = ['hills', 'izakaya', 'santorini', 'savanna', 'aurora', 'cafe', 'andes', 'sahara', 'jaipur', 'terraces', 'havana', 'reef', 'fuji', 'newyork', 'cappadocia', 'pub', 'atlantic', 'miya', 'rain', 'momiji'];
-const GROUPS = [['Places', PLACES], ['Abstract', ['wave', 'shapes', 'ink', 'gold', 'silk', 'washi', 'aran']], ['Wild', ['riot', 'spray', 'neon', 'scribble']]], EXTRA = Shop.packs.flatMap((x) => x[1]);
+const GROUPS = [['Places', PLACES], ['Abstract', ['wave', 'shapes', 'ink', 'gold', 'silk', 'washi', 'aran']], ['Wild', ['riot', 'spray', 'neon', 'scribble']]], EXTRA = Shop.packs.flatMap((x) => x[2]), GIFTS = Shop.packs[0][2];
 GROUPS.push(['Exclusive', EXTRA]);
 const MINCHO = ['izakaya', 'fuji', 'miya', 'momiji', 'wave', 'ink', 'washi', 'bamboo', 'kyoto', 'blossom', 'koi'], FALLING = ['rain', 'bamboo', 'pub'];
 const has = (look, f) => !isPhoto(look) && (SCENES[look][3] || '').includes(f);
@@ -29,12 +30,12 @@ const centre = (look) => (isPhoto(look) ? '#2f5b46' : SCENES[look][2]);
 const floor = (look) => (isPhoto(look) || has(look, 'b') ? 0.5 : 0.3); // how much mist stays on a finished square, so its words can still be read
 const wide = () => innerWidth > innerHeight;
 const isPhoto = (look) => look.startsWith('ph:');
-const isDark = (look) => has(look, 'd') || (isPhoto(look) && look.endsWith(':d'));
+const isDark = (look) => (look === 'valley' && /night|dusk/.test(Alive.phase())) || has(look, 'd') || (isPhoto(look) && look.endsWith(':d'));
 const tone = (look) => (isDark(look) ? ' dk' : '') + (MINCHO.includes(look) ? ' ja' : '');
-const art = (look) => isPhoto(look) ? Store.photoUrl(look, () => { drawSky(); if (page === 'list') drawList(); if (page === 'mega') Mega.refresh(); }) || art('hills') : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
+const art = (look) => isPhoto(look) ? Store.photoUrl(look, () => { drawSky(); if (page === 'list') drawList(); if (page === 'mega') Mega.refresh(); }) || art('hills') : 'art/' + Alive.file(look) + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
 const thumb = (look) => isPhoto(look) ? art(look) : 'art/t-' + look + '.jpg';
 const warm = new Set();
-const flat = (look) => isPhoto(look) ? art(look) : 'art/' + look + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
+const flat = (look) => isPhoto(look) ? art(look) : 'art/' + Alive.file(look) + (wide() && look !== 'aran' && look !== 'washi' ? 'w' : '') + '.jpg';
 function preload(look) { const u = art(look); if (!warm.has(u)) { warm.add(u); const i = new Image(); i.src = u; } }
 
 // ---------- the plan tree ----------
@@ -129,12 +130,12 @@ let scene = null;
 function paint(el, look) { el.style.backgroundColor = isPhoto(look) ? '#8a948c' : SCENES[look][1]; el.style.backgroundImage = 'url("' + art(look) + '")'; el.look = look; }
 function newScene(look) { const d = document.createElement('div'); d.className = 'scene'; paint(d, look); return d; }
 const EASE = 'cubic-bezier(.3,.75,.2,1)', DUR = 520;
-let running = [];
+let running = [], living = null, liveTimer = 0;
 function play(el, frames, done, ms = DUR) { const a = el.animate(frames, { duration: calm.matches ? 1 : ms, easing: EASE, fill: 'both' }); a.onfinish = () => { running = running.filter((x) => x !== a); done && done(); a.cancel(); }; running.push(a); return a; }
 function settle() { running.slice().forEach((a) => a.finish()); running.slice().forEach((a) => a.onfinish && a.onfinish()); running = []; }
 function tileClip(k) { const [c, r] = spot(k), w = stage.clientWidth / 3, h = stage.clientHeight / 3, H = app.clientHeight, W = app.clientWidth; return 'inset(' + (48 + r * h) + 'px ' + (W - (c + 1) * w) + 'px ' + (H - 48 - (r + 1) * h) + 'px ' + c * w + 'px round 4px)'; }
 function drawSky(kind, k) {
-  const look = styleAt(cur.id, cur.path).look;
+  const look = styleAt(cur.id, cur.path).look; if (living !== look) { living = null; clearTimeout(liveTimer); $('live').style.opacity = 0; liveTimer = setTimeout(() => { living = look; $('live').style.opacity = 1; }, scene ? DUR : 0); }
   if (scene && scene.look === look && !kind) { paint(scene, look); return; }
   if (scene && scene.look === look) return;
   const old = scene, neu = newScene(look); scene = neu;
@@ -166,7 +167,7 @@ let via = null; // the card that was opened from the mega grid, so Back goes the
 Mega.init({ canvas: megaEl, root, bleed: () => ({ top: stage.offsetTop, height: app.clientHeight }), calm: () => calm.matches, changed: () => { if (page === 'mega') chrome(); },
   card: (id, path) => {
     const n = at(id, path), st = styleAt(id, path), kids = (n && n.kids) || none();
-    return { look: st.look, own: !path.length || st.look !== styleAt(id, path.slice(0, -1)).look, chose: !path.length || !!(n && n.look), big: flat(st.look), small: thumb(st.look), ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
+    return { look: st.look, own: !path.length || st.look !== styleAt(id, path.slice(0, -1)).look, chose: !path.length || !!(n && n.look), big: flat(st.look), small: thumb(st.look), live: Alive.GROWS.includes(st.look) ? (g, r) => Alive.stamp(g, st.look, r, frac(n), wide()) : null, ground: isPhoto(st.look) ? '#8a948c' : SCENES[st.look][1], mid: centre(st.look), dark: isDark(st.look), lo: Math.max(0.45, floor(st.look)), fam: face(st.font, st.look), name: n.t || (path.length ? '' : ASK),
       cells: kids.map((k) => k && { t: k.t, f: frac(k), k: full(k) ? 1 : 0 }), only: !kids.some(Boolean), done: path.length > 0 && full(n) };
   },
   enter: (id, path, empty) => { const d = Mega.depth; page = 'board'; go(id, path, 'cut'); via = { path: key(path), d }; chrome(); if (empty != null) setTimeout(() => { if (page === 'board' && !ed) edit(empty < 4 ? empty : empty + 1); }, 60); },
@@ -373,14 +374,14 @@ function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop()
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
   toastEl.hidden = true;
-  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="intro">How it works</button>' + homes()
+  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="stats">Stats</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="dating">Dating<em class="soon">Coming soon</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
     + Site.foot() + '</nav>');
 }
 let film = null, afterFilm = null;
 function intro() {
   closeSheet(); hideHint();
-  show('intro', '<section class="film" role="dialog" aria-label="How ' + SITE + ' works"><canvas id="film" role="img" aria-label="Cards for a year, a week, the groceries and the gym, opening into each other and then all seen at once"></canvas><p id="cap" aria-live="polite"></p><button class="bt quiet" id="begin" data-act="begin">Start your plans</button><button class="ib shut" data-act="close" aria-label="Close"><svg viewBox="0 0 22 22"><path d="m5.500 5.500 11 11m0-11-11 11"/></svg></button></section>');
-  film = Intro.start({ canvas: $('film'), year: YEAR, site: SITE, name: TAGLINE, mark: MARK + 'mark.svg', scenes: Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, { c: v[1], k: v[2], d: has(k, 'd') }])), order: [...PLACES, ...GROUPS[1][1], ...GROUPS[2][1]], big: flat, small: thumb, still: calm.matches,
+  show('intro', '<section class="film" role="dialog" aria-label="How ' + SITE + ' works"><canvas id="film" role="img" aria-label="A year opens into health and then a morning routine. Ticks start fresh each day, reminders arrive, a card changes its background, and the whole plan is shared with a friend"></canvas><p id="cap" aria-live="polite"></p><button class="bt quiet" id="begin" data-act="begin">Start your plans</button><button class="ib shut" data-act="close" aria-label="Close"><svg viewBox="0 0 22 22"><path d="m5.500 5.500 11 11m0-11-11 11"/></svg></button></section>');
+  film = Intro.start({ canvas: $('film'), year: YEAR, site: SITE, name: TAGLINE, mark: MARK + 'mark.svg', scenes: Object.fromEntries(Object.entries(SCENES).map(([k, v]) => [k, { c: v[1], k: v[2], d: has(k, 'd') }])), order: GROUPS.flatMap((x) => x[1]), big: flat, small: thumb, still: calm.matches,
     onCaption: (t) => { $('cap').textContent = t; }, onEnd: () => { $('begin').className = 'bt go'; } });
 }
 function options(id, path, i) {
@@ -422,7 +423,7 @@ function lookSheet() {
   if (page === 'mega') { show('homes', '<section class="sheet"><div class="hd0"><button class="lnk" data-act="close">Done</button></div>' + homes() + '</section>', false); return; }
   tg = { id: cur.id, path: cur.path }; const n = at(cur.id, cur.path), st = styleAt(cur.id, cur.path), ph = isPhoto(st.look), keep = over.querySelector('.lks'), x = keep ? keep.scrollLeft : null;
   const own = cur.path.length && n && (n.look || n.font), mine = tg;
-  const tile = (k) => '<button class="lk' + (st.look === k ? ' cur' : '') + '" data-act="scene" data-v="' + k + '" aria-pressed="' + (st.look === k) + '"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + (isPhoto(k) ? 'Photo' : SCENES[k][0]) + '</button>';
+  const tile = (k) => '<button class="lk' + (st.look === k ? ' cur' : '') + '" data-act="scene" data-v="' + k + '" aria-pressed="' + (st.look === k) + '"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + (isPhoto(k) ? 'Photo' : SCENES[k][0]) + (isPhoto(k) || Pay.has(k) ? '' : '<small>' + Pay.price(k) + '</small>') + '</button>';
   const html = '<section class="sheet lookp"' + (sheet === 'look' ? ' style="animation:none"' : '') + '><div class="hd"><h2>' + esc(title(n)) + '</h2><button class="lnk" data-act="close">Done</button></div><div class="grp">' + GROUPS.map((x) => '<button data-act="group" data-v="' + x[1][0] + '">' + x[0] + '</button>').join('') + '</div><div class="lks"><label class="lk up"><span class="th"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span>Add photo<input type="file" id="photo" accept="image/*"></label>'
     + Store.photoLooks().map(tile).join('') + (!ph && !GROUPS.some((x) => x[1].includes(st.look)) ? tile(st.look) : '') + GROUPS.map((x) => x[1].map(tile).join('')).join('')
     + '</div><div class="fts">' + [['serif', 'Book'], ['sans', 'Plain'], ['hand', 'Hand']].map(([k, t]) => '<button class="ft f-' + k + (st.font === k ? ' cur' : '') + '" data-act="font" data-v="' + k + '" aria-pressed="' + (st.font === k) + '">' + t + '</button>').join('') + (own ? '<button class="lnk" data-act="match">Match the one above</button>' : '') + '</div></section>';
@@ -447,7 +448,7 @@ const giftLink = () => Site.address + (gift ? '?gift=' + gift : '');
 const line = () => SITE + ' - ' + (prefs.who.trim() || TAGLINE) + '. Create your own ' + WORD + '.';
 function shareSheet() {
   // The link carries only the name of a picture, never any words. A friend who opens it gets that picture for their own plan.
-  const now = styleAt(cur.id, cur.path).look; gift = EXTRA.includes(now) ? now : EXTRA.includes(gift) ? gift : EXTRA[Math.floor(Math.random() * EXTRA.length)];
+  const now = styleAt(cur.id, cur.path).look; gift = GIFTS.includes(now) ? now : GIFTS.includes(gift) ? gift : GIFTS[Math.floor(Math.random() * GIFTS.length)];
   show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><p class="gf"><span style="background-image:url(' + thumb(gift) + ')"></span>Your link gives a friend the ' + SCENES[gift][0] + ' background</p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the link</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
   $('line').textContent = line(); $('who').oninput = (e) => { prefs.who = e.target.value; Store.persist(); $('line').textContent = line(); drawCard(); }; drawCard();
 }
@@ -491,7 +492,8 @@ function badge(n) {
   return (n.rep ? '<span title="' + Habits.EVERY[n.rep][0] + '">' + RE + (s ? s : '') + '</span>' : '') + (n.due && !full(n) ? '<span>' + esc(when(n.due)) + '</span>' : '') + (n.note ? '<span title="Note">' + NOTE + '</span>' : '');
 }
 const rollAll = () => { const now = new Date(); return Store.live().map((p) => Habits.roll(p.root, now, full)).some(Boolean); };
-function freshen() { if (!rollAll()) return; Store.persist(); redraw(); if (sheet === 'today') todaySheet(); }
+let hour = Alive.phase();
+function freshen() { if (hour !== Alive.phase()) { hour = Alive.phase(); if (page !== 'mega') redraw(); chrome(); } if (!rollAll()) return; Store.persist(); redraw(); if (sheet === 'today') todaySheet(); }
 
 // ---------- reminders: they go in the phone's own calendar, so they work while this site is closed ----------
 function remindSheet() {
@@ -503,13 +505,13 @@ function drawEvery(v) { over.querySelectorAll('[data-act="every"]').forEach((b) 
 async function toCalendar(google) {
   const n = at(tg.id, tg.path), d = $('rday').value, t = $('rtime').value, every = over.querySelector('[data-act="every"].cur').dataset.v; if (!d || !t) { say('Pick a day and a time'); return; }
   const at_ = Habits.date(d); at_.setHours(+t.slice(0, 2), +t.slice(3, 5)); if (!every && at_ < new Date()) { say('That time has already gone'); return; }
-  prefs.time = t.slice(0, 5); Store.persist(); const o = { title: title(n), note: n.note, at: at_, every, link: Site.address };
-  if (google) { window.open(Habits.google(o), '_blank', 'noopener'); closeSheet(); return; }
-  if (await Site.keepFile(new Blob([Habits.calendar(o)], { type: 'text/calendar' }), 'reminder.ics')) { closeSheet(); say('Open the reminder to add it to your calendar'); }
+  const { id, path } = tg, kept = () => { const m = at(id, path); if (m) { m.rem = { d, t: t.slice(0, 5), e: every }; Store.touch(id); } }; prefs.time = t.slice(0, 5); Store.persist(); const o = { title: title(n), note: n.note, at: at_, every, link: Site.address };
+  if (google) { window.open(Habits.google(o), '_blank', 'noopener'); kept(); closeSheet(); return; }
+  if (await Site.keepFile(new Blob([Habits.calendar(o)], { type: 'text/calendar' }), 'reminder.ics')) { kept(); closeSheet(); say('Open the reminder to add it to your calendar'); }
 }
 
 // ---------- today, and finding things ----------
-const long = (name, h, html) => { const x = sheet === name ? over.querySelector('.tall').scrollTop : 0; show(name, '<section class="sheet tall"' + (sheet === name ? ' style="animation:none"' : '') + '><div class="hd"><h2>' + h + '</h2><button class="lnk" data-act="close">Done</button></div>' + html + '</section>'); over.querySelector('.tall').scrollTop = x; };
+const long = (name, h, html) => { const x = sheet === name ? over.querySelector('.roll').scrollTop : 0; show(name, '<section class="sheet tall"' + (sheet === name ? ' style="animation:none"' : '') + '><div class="roll"><div class="hd"><h2>' + h + '</h2><button class="lnk" data-act="close">Done</button></div>' + html + '</div></section>'); over.querySelector('.roll').scrollTop = x; };
 const every = (fn) => Store.live().forEach((p) => { const go_ = (n, path, up) => { if (!n) return; fn(n, p.id, path, up); (n.kids || []).forEach((k, i) => go_(k, [...path, i], [...up, title(n)])); }; go_(p.root, [], []); });
 const ref = (id, p) => id + '/' + p.join('.');
 const item = (n, id, p, small) => '<div class="it' + (full(n) ? ' full' : '') + '"><button class="tk" data-act="tk" data-v="' + ref(id, p) + '" aria-pressed="' + full(n) + '" aria-label="' + (full(n) ? 'Untick ' : 'Tick ') + esc(title(n)) + '"><i></i></button><button class="nm" data-act="goto" data-v="' + ref(id, p) + '">' + esc(title(n)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</button></div>';
@@ -534,14 +536,44 @@ function findSheet() {
   q.oninput = draw; q.focus();
 }
 
-// ---------- the store ----------
-const grow = (x) => { const o = typeof x === 'string' ? { t: x } : x, n = mk(o.t, false, o.look, o.kids ? Array.from({ length: 8 }, (_, i) => (o.kids[i] ? grow(o.kids[i]) : null)) : null); if (o.ask) n.ask = o.ask; if (o.rep) Habits.set(n, o.rep, new Date(), full); return n; };
-function storeSheet() {
-  const packs = Shop.packs.map(([t, ks]) => '<h3>' + t + '<small>backgrounds</small></h3><div class="shop four">' + ks.map((k) => '<button class="lk" data-act="wear" data-v="' + k + '" aria-label="Use the ' + SCENES[k][0] + ' background"><span class="th" style="background-image:url(' + thumb(k) + ')"></span>' + SCENES[k][0] + '</button>').join('') + '</div>').join('');
-  const ready = Shop.plans.map((o, i) => '<button class="thb" data-act="ready" data-v="' + i + '" aria-label="Use ' + esc(o.t) + '">' + sketch(grow(o), { look: o.look, font: 'serif' }) + '<span class="nmb">' + esc(o.t) + '</span></button>').join('');
-  long('store', 'Store', '<p class="free">Everything here is free for now.</p>' + packs + '<h3>Ready-made plans</h3><div class="shop">' + ready + '</div>');
+// ---------- stats ----------
+const clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const near = (d) => { const n = left(Habits.iso(d)); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : day(Habits.iso(d)); };
+function statsSheet() {
+  freshen(); const now = new Date(), runs = [], soon = []; let ticked = 0, squares = 0, times = 0, best = 0;
+  every((n, id, p, up) => {
+    if (p.length) { squares++; if (full(n)) ticked++; } times += Habits.total(n);
+    if (n.rep) { const s = Habits.streak(n); best = Math.max(best, s.best); runs.push([n, id, p, up, s]); }
+    const at_ = n.rem && Habits.next(n.rem, now); if (at_) soon.push([at_, n, id, p, clock(at_) + (n.rem.e ? ', ' + Habits.EVERY[n.rem.e][0].toLowerCase() : ''), true]);
+    if (n.due && !full(n)) soon.push([Habits.date(n.due), n, id, p, 'due', false]);
+  });
+  soon.sort((a, b) => a[0] - b[0]); runs.sort((a, b) => b[4].now - a[4].now || b[4].best - a[4].best);
+  const box = (v, t) => '<div><b>' + v + '</b>' + t + '</div>', nm = (n, id, p, small) => '<button class="nm" data-act="goto" data-v="' + ref(id, p) + '">' + esc(title(n)) + '<small>' + esc(small) + '</small></button>';
+  long('stats', 'Stats', '<div class="nums">' + box(ticked + '<i>/' + squares + '</i>', 'squares ticked') + box(times, 'repeats finished') + box(best, 'best streak') + '</div><h3>Streaks</h3>'
+    + (runs.map(([n, id, p, up, s]) => { const dots = Habits.recent(n, 7); return '<div class="it">' + nm(n, id, p, (s.now ? Habits.span(s.now, n.rep) + ' in a row' : 'No streak yet') + (s.best > s.now ? ', best ' + s.best : '')) + '<span class="dots7" role="img" aria-label="Finished ' + dots.filter(Boolean).length + ' of the last 7 ' + Habits.EVERY[n.rep][1] + 's">' + dots.map((x) => '<i' + (x ? ' class="y"' : '') + '></i>').join('') + '</span></div>'; }).join('') || '<p class="none">Hold any square and choose Daily or Weekly under “Start fresh”. Its streak shows up here.</p>')
+    + '<h3>Coming up</h3>' + (soon.map(([d, n, id, p, t, r]) => '<div class="it"><span class="cal"><b>' + d.getDate() + '</b></span>' + nm(n, id, p, r ? near(d) + ', ' + t : when(n.due)) + (r ? '<button class="lnk" data-act="unremind" data-v="' + ref(id, p) + '" aria-label="Remove the reminder for ' + esc(title(n)) + '">Remove</button>' : '') + '</div>').join('') + (soon.some((x) => x[5]) ? '<p class="none">Reminders ring from your own calendar. If you change one there, change it here too.</p>' : '') || '<p class="none">No reminders or due dates yet. Hold any square and tap “Remind me”.</p>'));
 }
-function wear(k) { closeSheet(); if (page !== 'board') go(cur.id, cur.path); const { id, path } = cur, n = at(id, path), was = n.look; setLook({ look: k }); say(SCENES[k][0] + ' is on ' + title(n), () => { n.look = was; Store.touch(id); if (sheet === 'look') closeSheet(); redraw(); }); }
+function unremind(v) { const [id, s] = v.split('/'), n = at(id, s ? s.split('.').map(Number) : []); if (!n || !n.rem) return; const was = n.rem; delete n.rem; Store.touch(id); statsSheet(); say('Removed here. Delete it in your calendar too', () => { n.rem = was; Store.touch(id); if (sheet === 'stats') statsSheet(); }); }
+function datingSheet() { show('dating', '<section class="sheet"><h2>Dating is coming 💘</h2><p>For now, make a board about who you are looking for and share it as a picture. It stays on your phone until you do.</p><div class="row"><button class="bt" data-act="close">Not now</button><button class="bt go" data-act="looking">Make my board</button></div></section>'); }
+
+// ---------- the store ----------
+const grow = (x) => { const o = typeof x === 'string' ? { t: x } : x, n = mk(o.t, false, o.look && !Pay.has(o.look) ? 'savanna' : o.look, o.kids ? Array.from({ length: 8 }, (_, i) => (o.kids[i] ? grow(o.kids[i]) : null)) : null); if (o.ask) n.ask = o.ask; if (o.rep) Habits.set(n, o.rep, new Date(), full); return n; };
+function storeSheet() {
+  const tag = (k, price) => '<em class="price">' + (Pay.on && Pay.has(k) ? 'Yours' : '$' + price) + '</em>', bg = (u) => 'background-image:url(' + u + ')';
+  const packs = Shop.packs.map(([t, price, ks]) => '<h3>' + t + '<small>' + (Shop.about[ks[0]] ? 'backgrounds that respond to you' : price === '4.99' ? 'backgrounds that move' : 'backgrounds') + '</small></h3><div class="shop ' + (Shop.about[ks[0]] ? 'three' : 'four') + '">' + ks.map((k) => '<button class="lk" data-act="wear" data-v="' + k + '" aria-label="Use the ' + SCENES[k][0] + ' background"><span class="th" style="' + bg(Shop.about[k] && k !== 'valley' ? 'art/' + k + '.jpg' : thumb(k)) + '">' + (k === 'valley' ? ['', '-dusk', '-night', '-dawn'].map((x) => '<i style="' + bg('art/valley' + x + '.jpg') + '"></i>').join('') : Shop.about[k] ? '<canvas data-live="' + k + '"></canvas>' : '') + '</span>' + SCENES[k][0] + tag(k, price) + (Shop.about[k] ? '<small>' + Shop.about[k] + '</small>' : '') + '</button>').join('') + '</div>').reverse().join('');
+  const ready = Shop.plans.map((o, i) => '<button class="thb" data-act="ready" data-v="' + i + '" aria-label="Use ' + esc(o.t) + '">' + sketch(grow(o), { look: o.look, font: 'serif' }) + '<span class="nmb">' + esc(o.t) + '</span></button>').join('');
+  long('store', 'Store', (Pay.on ? '<p class="free">Buy a background once and keep it. Ready-made plans are free.</p>' : '<p class="free">All of these are free until the checkout opens.</p>') + packs + '<h3>Ready-made plans</h3><div class="shop">' + ready + '</div>');
+  over.querySelectorAll('[data-live]').forEach((c) => Alive.run(c, () => ({ look: c.dataset.live, done: calm.matches ? 0.8 : 0.5 - 0.62 * Math.cos(performance.now() / 2600), wide: false }), () => calm.matches));
+}
+function buySheet(k) {
+  const to = Pay.link(k), keep = { id: cur.id, path: cur.path };
+  show('buy', '<section class="sheet buy"><span class="th" style="background-image:url(' + thumb(k) + ')"></span><div><h2>' + SCENES[k][0] + '</h2><p>' + (Shop.about[k] ? Shop.about[k] + '. ' : '') + Pay.price(k) + ', yours to keep.</p></div><p>You get a code by email. Type it here to open the background, on each of your devices.</p><input class="fld" id="code" placeholder="Your code" aria-label="Your code" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button class="bt" data-act="unlock" data-v="' + k + '">Use my code</button>' + (to ? '<a class="bt go" href="' + esc(to) + '" target="_blank" rel="noopener">Buy for ' + Pay.price(k) + '</a>' : '') + '</div></section>'); tg = keep;
+}
+async function unlock(k) {
+  const code = $('code').value.trim(); if (!code) { say('Type the code from your email'); return; } let got; try { got = await Pay.redeem(code); } catch (e) { say('The code could not be checked. Try again in a moment'); return; }
+  if (!got.length) { say('That code did not work'); return; } if (got.includes(k)) wear(k); else { closeSheet(); say(got.map((l) => SCENES[l][0]).join(', ') + ' is open. Find it in Look'); }
+}
+function wear(k) { if (!Pay.has(k)) { buySheet(k); return; } closeSheet(); if (page !== 'board') go(cur.id, cur.path); const { id, path } = cur, n = at(id, path), was = n.look; setLook({ look: k }); say(SCENES[k][0] + ' is on ' + title(n), () => { n.look = was; Store.touch(id); if (sheet === 'look') closeSheet(); redraw(); }); }
 function usePlan(i) {
   const o = Shop.plans[i], id = Store.add(grow(o)); go(id, []);
   say(o.t + ' is in My plans', () => { Store.remove(id); if (!Store.live().length) Store.add(mk('', false, 'hills', none())); if (cur.id === id) go(Store.live()[0].id, []); });
@@ -549,7 +581,7 @@ function usePlan(i) {
 
 // ---------- a background from a friend ----------
 function openGift() {
-  const k = new URLSearchParams(location.search).get('gift'); if (!k) return ''; history.replaceState(history.state, '', location.pathname); if (!EXTRA.includes(k)) return '';
+  const k = new URLSearchParams(location.search).get('gift'); if (!k) return ''; history.replaceState(history.state, '', location.pathname); if (!EXTRA.includes(k) || Shop.about[k]) return '';
   prefs.gifts = [k, ...(prefs.gifts || []).filter((x) => x !== k)].slice(0, 20);
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank && !Store.pristine) { blank.root.look = k; Store.touch(blank.id); }
   if (Store.pristine) { const id = Store.add(mk('', false, k, none())); prefs.cur = { id, path: [] }; } Store.persist(); return 'The ' + SCENES[k][0] + ' background';
@@ -565,7 +597,7 @@ const ACT = {
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
   rep: setRep, remind: remindSheet, every: drawEvery, tocal: () => toCalendar(false), togoogle: () => toCalendar(true), today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
-  scene: (v) => setLook({ look: v }), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
+  scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else setLook({ look: v }); }, unlock, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
   copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
 };
@@ -598,6 +630,7 @@ const known = Store.load() && ![...plans.values()].every((p) => p.at === 0); // 
 if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made: i + 1, at: 0, root: r }))); }
 rollAll(); const gifted = openGift(); start(!known && !gifted);
 if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
+Alive.run($('live'), () => (page === 'board' && living ? { look: living, done: frac(at(cur.id, cur.path)), wide: wide() } : null), () => calm.matches);
 setInterval(freshen, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); }); addEventListener('pageshow', freshen);
 if (document.fonts) document.fonts.ready.then(() => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });

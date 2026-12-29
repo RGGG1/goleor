@@ -37,6 +37,18 @@ Until this is done the Google button simply does not appear.
 
 Google gives a browser about an hour of access at a time. With no server of our own to renew it, the visitor sometimes needs to tap to carry on copying. A dot on the menu shows when.
 
+## Turn on payments
+
+Backgrounds are sold through [Polar](https://polar.sh), which takes the payment, deals with sales tax and emails the buyer a code. Until this is done the prices are shown but everything is open.
+
+1. Make an organisation in Polar and set up payouts.
+2. For each background in `site/shop.js`, make a one-time product at its price, with its own **licence key** benefit and no expiry or activation limit.
+3. Make a checkout link for each product.
+4. Put the organisation ID, and each background's checkout link and benefit ID, into `polar` in `site/config.js`. These are public, not secrets. Never put a Polar access token in this repository.
+5. Buy one yourself and type in the code. The check runs from the visitor's browser and has only been tried against a stand-in so far.
+
+A background that is already on someone's plan, or came from a friend's link, stays open for them.
+
 ## What is where
 
 | File | Job |
@@ -46,12 +58,15 @@ Google gives a browser about an hour of access at a time. With no server of our 
 | `site/sync.js` | The optional Google copy |
 | `site/habits.js` | Cards that start fresh, streaks, calendar reminders |
 | `site/shop.js` | What is in the store: background packs and ready-made plans |
+| `site/pay.js` | Prices, codes and which backgrounds are open |
+| `site/alive.js` | Backgrounds that move, and the three that respond to ticks or the time of day |
+| `site/intro.js` | The thirty second "How it works" film |
 | `site/platform.js` | Phone sharing, back gesture, keyboard, home screen, menu footer |
 | `site/sw.js` | Opening without a connection |
 
 A repeating card is cleared by the date alone and that does not count as an edit, so two devices never clash over it. Links such as `/?gift=koi` give the visitor that background; the name must be one of the pictures in `site/shop.js`.
 
-Everything in the store is free. Nothing in the code is locked and there is no payment code yet.
+Everything in the store is free until payments are switched on, as below.
 
 The `demo` branch holds the design demo exactly as it was delivered. To bring in a new round, commit it there and merge `demo` into `main`.
 

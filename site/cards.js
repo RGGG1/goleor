@@ -36,6 +36,7 @@ const Cards = (() => {
   function spread(g, c, r) {
     const near = r.w * g.getTransform().a > 230, p = (near && pic(c.big)) || pic(c.small) || (near ? null : pic(c.big)); if (!p) return;
     const k = Math.max(r.w / p.naturalWidth, r.h / p.naturalHeight), sw = r.w / k, sh = r.h / k; g.drawImage(p, (p.naturalWidth - sw) / 2, (p.naturalHeight - sh) * 0.6, sw, sh, r.x, r.y, r.w, r.h);
+    if (c.live && p === pics.get(c.big)) c.live(g, r); // the small pictures already have theirs painted in
   }
   /* c: x y w h, a (opacity), big/small (picture addresses), ground, mid (centre colour), dark, lo (mist left on a finished square), fam, name,
      cells: 8 of null or {t, f: how far done, k: size of the tick 0-1, v: how far the square has arrived}, only (no outer squares), done, hide (no words), soft (mist behind words), thin (0-1, mist thinned), label (0-1: how far the name has grown to be read on a small card),

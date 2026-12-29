@@ -23,6 +23,7 @@ const Store = (() => {
     if (typeof n.note === 'string' && n.note) out.note = n.note.slice(0, 1000);
     if (Array.isArray(n.ask) && n.ask.length === 8) out.ask = n.ask.map((x) => (typeof x === 'string' ? x.slice(0, 40) : ''));
     if (DATE.test(n.due)) out.due = n.due;
+    if (n.rem && DATE.test(n.rem.d) && /^([01]\d|2[0-3]):[0-5]\d$/.test(n.rem.t)) out.rem = { d: n.rem.d, t: n.rem.t, e: REP.includes(n.rem.e) ? n.rem.e : '' };
     if (REP.includes(n.rep)) { out.rep = n.rep; if (DATE.test(n.on)) out.on = n.on; }
     if (n.log && typeof n.log === 'object') { const log = {}; REP.forEach((e) => { const l = n.log[e]; if (Array.isArray(l)) { const x = [...new Set(l.filter((k) => DATE.test(k)))].sort().slice(-800); if (x.length) log[e] = x; } }); if (Object.keys(log).length) out.log = log; }
     return out;
