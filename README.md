@@ -56,7 +56,7 @@ A background that is already on someone's plan, or came from a friend's link, st
 | `site/app.js`, `app.css`, `art/` | Screens and pictures. They come from the design demo |
 | `site/store.js` | Saving on the device, joining two copies, photos, backups |
 | `site/sync.js` | The optional Google copy |
-| `site/habits.js` | Cards that start fresh, streaks, calendar reminders |
+| `site/habits.js` | Cards that start fresh, streaks, reminders |
 | `site/shop.js` | What is in the store: background packs and ready-made plans |
 | `site/pay.js` | Prices, codes and which backgrounds are open |
 | `site/alive.js` | Backgrounds that move, and the three that respond to ticks or the time of day |

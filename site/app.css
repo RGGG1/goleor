@@ -134,3 +134,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .dots7{display:flex;gap:5px;flex:none;padding-left:10px}.dots7 i{width:13px;height:13px;border-radius:50%;border:1.7px solid #98a394}.dots7 .y{background:#2f8a4e;border-color:#2f8a4e}
 .cal{flex:none;width:34px;height:36px;margin-right:12px;border:1px solid #d3d7c5;border-radius:7px;background:linear-gradient(#d0452f 10px,#fff 10px);text-align:center;font-size:17px;line-height:46px}.cal b{display:block;height:36px;overflow:hidden}.it .lnk{flex:none;padding-left:12px;font-weight:500}
 @media(prefers-reduced-motion:reduce){.three .th i{animation:none}.three .th i+i{display:none}}
+
+/* "saved to your schedule", pointing at the menu */
+.sheet .ring{margin:18px 0 0;font-size:16px;color:#44564c}.ringers{margin-top:8px}.ringers .bt{font-size:16px}
+#toast.point{bottom:auto;top:58px;left:8px;transform:none;max-width:min(330px,calc(100% - 16px));border-radius:14px;padding:11px 16px;background:#2f6b46}#toast.point::before{content:"";position:absolute;left:10px;top:-9px;border:9px solid transparent;border-top:0;border-bottom-color:#2f6b46}
+.ib.here{border-radius:50%;animation:here 1s ease-in-out infinite}@keyframes here{0%,100%{box-shadow:0 0 0 2px #2f6b46}50%{box-shadow:0 0 0 5px rgba(47,107,70,.45)}}
+@media(prefers-reduced-motion:reduce){.ib.here{animation:none;box-shadow:0 0 0 3px #2f6b46}}

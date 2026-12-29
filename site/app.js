@@ -374,7 +374,7 @@ function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop()
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
   toastEl.hidden = true;
-  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="stats">Stats</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="dating">Dating<em class="soon">Coming soon</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
+  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="stats">Schedule and streaks</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="dating">Dating<em class="soon">Coming soon</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
     + Site.foot() + '</nav>');
 }
 let film = null, afterFilm = null;
@@ -387,7 +387,7 @@ function intro() {
 function options(id, path, i) {
   tg = { id, path }; const n = at(id, path); hideHint();
   show('opts', '<section class="sheet"><input class="fld" id="rename" maxlength="80" aria-label="Name" value="' + esc(n.t) + '"><textarea class="fld note" id="note" maxlength="1000" rows="' + Math.min(5, Math.max(1, (n.note || '').split('\n').length)) + '" placeholder="Add a note" aria-label="Note">' + esc(n.note || '') + '</textarea><p class="lab" id="rl">Start fresh</p><div class="seg" role="group" aria-labelledby="rl">' + [['', 'Never'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="rep" data-v="' + k + '">' + t + '</button>').join('') + '</div><p class="st" id="st"></p>'
-    + '<label class="due">Due by<input type="date" id="due" min="2000-01-01" max="2199-12-31" value="' + (n.due || '') + '"></label><div class="row wrap"><button class="bt" data-act="remind">Remind me</button><button class="bt" data-act="optlook">Change its look</button><button class="bt red" data-act="ask">Delete</button></div></section>'); drawRep(n);
+    + '<label class="due">Due by<input type="date" id="due" min="2000-01-01" max="2199-12-31" value="' + (n.due || '') + '"></label><div class="row wrap"><button class="bt" data-act="remind">Remind me</button><button class="bt" data-act="optlook">Change its look</button><button class="bt red" data-act="ask">Delete</button></div><div class="row"><button class="bt go" data-act="optdone">Done</button></div></section>'); drawRep(n);
   if (i != null && i !== 4) lay.children[i].classList.add('sel');
   const f = $('rename'); f.oninput = () => { if (f.value.trim() || !path.length) { n.t = f.value.trim(); Store.touch(id); if (lay) fill(lay); if (i != null && i !== 4) lay.children[i].classList.add('sel'); if (page === 'list') drawList(); } };
   f.onkeydown = (e) => { if (e.key === 'Enter') closeSheet(); };
@@ -497,18 +497,25 @@ function freshen() { if (hour !== Alive.phase()) { hour = Alive.phase(); if (pag
 
 // ---------- reminders: they go in the phone's own calendar, so they work while this site is closed ----------
 function remindSheet() {
-  const keep = tg, n = at(tg.id, tg.path), e = n.rep || ''; let d = new Date(); const [h, m] = (prefs.time || '09:00').split(':').map(Number);
-  if (n.due && left(n.due) >= 0) d = Habits.date(n.due); else if (d.getHours() * 60 + d.getMinutes() >= h * 60 + m) d.setDate(d.getDate() + 1);
-  show('remind', '<section class="sheet"><h2>Remind me: ' + esc(title(n)) + '</h2><p>This goes in your own calendar, so it reminds you even when ' + SITE + ' is closed. Change or delete it there.</p><div class="two"><label class="wl">Day<input class="fld" type="date" id="rday" value="' + Habits.iso(d) + '"></label><label class="wl">Time<input class="fld" type="time" id="rtime" value="' + (prefs.time || '09:00') + '"></label></div><div class="seg" role="group" aria-label="How often">' + [['', 'Once'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="every" data-v="' + k + '">' + t + '</button>').join('') + '</div><div class="row"><button class="bt" data-act="togoogle">Google Calendar</button><button class="bt go" data-act="tocal">Apple or Outlook</button></div></section>'); tg = keep; drawEvery(e);
+  const keep = tg, n = at(tg.id, tg.path), e = n.rem ? n.rem.e : n.rep || '', time = n.rem ? n.rem.t : prefs.time || '09:00', next = n.rem && Habits.next(n.rem, new Date()); let d = new Date(); const [h, m] = time.split(':').map(Number);
+  if (next) d = next; else if (n.due && left(n.due) >= 0) d = Habits.date(n.due); else if (d.getHours() * 60 + d.getMinutes() >= h * 60 + m) d.setDate(d.getDate() + 1);
+  show('remind', '<section class="sheet"><h2>Remind me: ' + esc(title(n)) + '</h2><div class="two"><label class="wl">Day<input class="fld" type="date" id="rday" value="' + Habits.iso(d) + '"></label><label class="wl">Time<input class="fld" type="time" id="rtime" value="' + time + '"></label></div><div class="seg" role="group" aria-label="How often">' + [['', 'Once'], ...Object.entries(Habits.EVERY).map(([k, v]) => [k, v[0]])].map(([k, t]) => '<button data-act="every" data-v="' + k + '">' + t + '</button>').join('') + '</div><p class="ring">Want your phone to ring? Add it to your calendar too.</p><div class="row ringers"><button class="bt" data-act="togoogle">Google Calendar</button><button class="bt" data-act="tocal">Apple or Outlook</button></div><div class="row"><button class="bt go" data-act="setrem">Done</button></div></section>'); tg = keep; drawEvery(e);
 }
 function drawEvery(v) { over.querySelectorAll('[data-act="every"]').forEach((b) => { const on = b.dataset.v === v; b.className = on ? 'cur' : ''; b.setAttribute('aria-pressed', on); }); }
-async function toCalendar(google) {
+async function setReminder(where) {
   const n = at(tg.id, tg.path), d = $('rday').value, t = $('rtime').value, every = over.querySelector('[data-act="every"].cur').dataset.v; if (!d || !t) { say('Pick a day and a time'); return; }
   const at_ = Habits.date(d); at_.setHours(+t.slice(0, 2), +t.slice(3, 5)); if (!every && at_ < new Date()) { say('That time has already gone'); return; }
   const { id, path } = tg, kept = () => { const m = at(id, path); if (m) { m.rem = { d, t: t.slice(0, 5), e: every }; Store.touch(id); } }; prefs.time = t.slice(0, 5); Store.persist(); const o = { title: title(n), note: n.note, at: at_, every, link: Site.address };
-  if (google) { window.open(Habits.google(o), '_blank', 'noopener'); kept(); closeSheet(); return; }
-  if (await Site.keepFile(new Blob([Habits.calendar(o)], { type: 'text/calendar' }), 'reminder.ics')) { kept(); closeSheet(); say('Open the reminder to add it to your calendar'); }
+  if (!where) { kept(); closeSheet(); saved(); return; }
+  if (where === 'google') { window.open(Habits.google(o), '_blank', 'noopener'); kept(); closeSheet(); saved(); return; }
+  if (await Site.keepFile(new Blob([Habits.calendar(o)], { type: 'text/calendar' }), 'reminder.ics')) { kept(); closeSheet(); saved('Now open the reminder file to add it to your calendar.'); }
 }
+// Says it is saved, and points at the menu button it can be found behind.
+function saved(more) {
+  say('Saved to your schedule. ' + (more || 'Find it in the menu, under Schedule and streaks.')); clearTimeout(tt); toastEl.className = 'point'; topBar.querySelector('[data-act="menu"]').classList.add('here');
+  const end = () => { if (document.hidden) { tt = setTimeout(end, 3000); return; } toastEl.hidden = true; unpoint(); }; tt = setTimeout(end, 6000);
+}
+function unpoint() { const b = topBar.querySelector('.here'); if (b) b.classList.remove('here'); }
 
 // ---------- today, and finding things ----------
 const long = (name, h, html) => { const x = sheet === name ? over.querySelector('.roll').scrollTop : 0; show(name, '<section class="sheet tall"' + (sheet === name ? ' style="animation:none"' : '') + '><div class="roll"><div class="hd"><h2>' + h + '</h2><button class="lnk" data-act="close">Done</button></div>' + html + '</div></section>'); over.querySelector('.roll').scrollTop = x; };
@@ -536,7 +543,7 @@ function findSheet() {
   q.oninput = draw; q.focus();
 }
 
-// ---------- stats ----------
+// ---------- schedule and streaks ----------
 const clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const near = (d) => { const n = left(Habits.iso(d)); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? d.toLocaleDateString(undefined, { weekday: 'long' }) : day(Habits.iso(d)); };
 function statsSheet() {
@@ -549,11 +556,12 @@ function statsSheet() {
   });
   soon.sort((a, b) => a[0] - b[0]); runs.sort((a, b) => b[4].now - a[4].now || b[4].best - a[4].best);
   const box = (v, t) => '<div><b>' + v + '</b>' + t + '</div>', nm = (n, id, p, small) => '<button class="nm" data-act="goto" data-v="' + ref(id, p) + '">' + esc(title(n)) + '<small>' + esc(small) + '</small></button>';
-  long('stats', 'Stats', '<div class="nums">' + box(ticked + '<i>/' + squares + '</i>', 'squares ticked') + box(times, 'repeats finished') + box(best, 'best streak') + '</div><h3>Streaks</h3>'
-    + (runs.map(([n, id, p, up, s]) => { const dots = Habits.recent(n, 7); return '<div class="it">' + nm(n, id, p, (s.now ? Habits.span(s.now, n.rep) + ' in a row' : 'No streak yet') + (s.best > s.now ? ', best ' + s.best : '')) + '<span class="dots7" role="img" aria-label="Finished ' + dots.filter(Boolean).length + ' of the last 7 ' + Habits.EVERY[n.rep][1] + 's">' + dots.map((x) => '<i' + (x ? ' class="y"' : '') + '></i>').join('') + '</span></div>'; }).join('') || '<p class="none">Hold any square and choose Daily or Weekly under “Start fresh”. Its streak shows up here.</p>')
-    + '<h3>Coming up</h3>' + (soon.map(([d, n, id, p, t, r]) => '<div class="it"><span class="cal"><b>' + d.getDate() + '</b></span>' + nm(n, id, p, r ? near(d) + ', ' + t : when(n.due)) + (r ? '<button class="lnk" data-act="unremind" data-v="' + ref(id, p) + '" aria-label="Remove the reminder for ' + esc(title(n)) + '">Remove</button>' : '') + '</div>').join('') + (soon.some((x) => x[5]) ? '<p class="none">Reminders ring from your own calendar. If you change one there, change it here too.</p>' : '') || '<p class="none">No reminders or due dates yet. Hold any square and tap “Remind me”.</p>'));
+  long('stats', 'Schedule and streaks', '<div class="nums">' + box(ticked + '<i>/' + squares + '</i>', 'squares ticked') + box(times, 'repeats finished') + box(best, 'best streak') + '</div>'
+    + '<h3>Coming up</h3>' + (soon.map(([d, n, id, p, t, r]) => '<div class="it"><span class="cal"><b>' + d.getDate() + '</b></span>' + nm(n, id, p, r ? near(d) + ', ' + t : when(n.due)) + (r ? '<button class="lnk" data-act="unremind" data-v="' + ref(id, p) + '" aria-label="Remove the reminder for ' + esc(title(n)) + '">Remove</button>' : '') + '</div>').join('') + (soon.some((x) => x[5]) ? '<p class="none">Your phone only rings for reminders you also added to your calendar. If you change one there, change it here too.</p>' : '') || '<p class="none">No reminders or due dates yet. Hold any square and tap “Remind me”.</p>')
+    + '<h3>Streaks</h3>'
+    + (runs.map(([n, id, p, up, s]) => { const dots = Habits.recent(n, 7); return '<div class="it">' + nm(n, id, p, (s.now ? Habits.span(s.now, n.rep) + ' in a row' : 'No streak yet') + (s.best > s.now ? ', best ' + s.best : '')) + '<span class="dots7" role="img" aria-label="Finished ' + dots.filter(Boolean).length + ' of the last 7 ' + Habits.EVERY[n.rep][1] + 's">' + dots.map((x) => '<i' + (x ? ' class="y"' : '') + '></i>').join('') + '</span></div>'; }).join('') || '<p class="none">Hold any square and choose Daily or Weekly under “Start fresh”. Its streak shows up here.</p>'));
 }
-function unremind(v) { const [id, s] = v.split('/'), n = at(id, s ? s.split('.').map(Number) : []); if (!n || !n.rem) return; const was = n.rem; delete n.rem; Store.touch(id); statsSheet(); say('Removed here. Delete it in your calendar too', () => { n.rem = was; Store.touch(id); if (sheet === 'stats') statsSheet(); }); }
+function unremind(v) { const [id, s] = v.split('/'), n = at(id, s ? s.split('.').map(Number) : []); if (!n || !n.rem) return; const was = n.rem; delete n.rem; Store.touch(id); statsSheet(); say('Removed. If it’s in your calendar, delete it there too', () => { n.rem = was; Store.touch(id); if (sheet === 'stats') statsSheet(); }); }
 function datingSheet() { show('dating', '<section class="sheet"><h2>Dating is coming 💘</h2><p>For now, make a board about who you are looking for and share it as a picture. It stays on your phone until you do.</p><div class="row"><button class="bt" data-act="close">Not now</button><button class="bt go" data-act="looking">Make my board</button></div></section>'); }
 
 // ---------- the store ----------
@@ -589,14 +597,14 @@ function openGift() {
 
 // ---------- messages ----------
 let tt = 0;
-function say(text, undo) { clearTimeout(tt); toastEl.innerHTML = '<span></span>' + (undo ? '<button>Undo</button>' : ''); toastEl.firstChild.textContent = text; if (undo) toastEl.lastChild.onclick = () => { toastEl.hidden = true; undo(); }; toastEl.className = sheet ? 'high' : ''; toastEl.hidden = false; tt = setTimeout(() => { toastEl.hidden = true; }, undo ? 7000 : 2600); }
+function say(text, undo) { clearTimeout(tt); unpoint(); toastEl.innerHTML = '<span></span>' + (undo ? '<button>Undo</button>' : ''); toastEl.firstChild.textContent = text; if (undo) toastEl.lastChild.onclick = () => { toastEl.hidden = true; undo(); }; toastEl.className = sheet ? 'high' : ''; toastEl.hidden = false; tt = setTimeout(() => { toastEl.hidden = true; }, undo ? 7000 : 2600); }
 
 const ACT = {
   menu, back, home, more: () => options(cur.id, cur.path), look: () => (sheet === 'look' ? closeSheet() : lookSheet()), share: () => (sheet === 'share' ? closeSheet() : shareSheet()),
   close: () => { if (Date.now() - held > 700) closeSheet(); }, new: newPlan, list: openList, intro, zoom: zoomStep, zoomin: zoomIn, sethome: setHome, begin: newPlan, group: (v) => { const s = over.querySelector('.lks'); s.scrollTo({ left: s.querySelector('[data-v="' + v + '"]').offsetLeft - 18, behavior: calm.matches ? 'auto' : 'smooth' }); },
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
-  rep: setRep, remind: remindSheet, every: drawEvery, tocal: () => toCalendar(false), togoogle: () => toCalendar(true), today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
+  rep: setRep, remind: remindSheet, every: drawEvery, setrem: () => setReminder(), tocal: () => setReminder('file'), togoogle: () => setReminder('google'), optdone: () => { const fresh = $('due').value && $('due').value !== $('due').defaultValue; closeSheet(); if (fresh) saved(); }, today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
   scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else setLook({ look: v }); }, unlock, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
   copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
