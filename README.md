@@ -56,6 +56,7 @@ A background that is already on someone's plan, or came from a friend's link, st
 | `site/app.js`, `app.css`, `art/` | Screens and pictures. They come from the design demo |
 | `site/store.js` | Saving on the device, joining two copies, photos, backups |
 | `site/sync.js` | The optional Google copy |
+| `site/invite.js` | Invites and thank-you codes, a background for each side |
 | `site/habits.js` | Cards that start fresh, streaks, reminders |
 | `site/shop.js` | What is in the store: background packs and ready-made plans |
 | `site/pay.js` | Prices, codes and which backgrounds are open |
@@ -64,7 +65,7 @@ A background that is already on someone's plan, or came from a friend's link, st
 | `site/platform.js` | Phone sharing, back gesture, keyboard, home screen, menu footer |
 | `site/sw.js` | Opening without a connection |
 
-A repeating card is cleared by the date alone and that does not count as an edit, so two devices never clash over it. Links such as `/?gift=koi` give the visitor that background; the name must be one of the pictures in `site/shop.js`.
+A repeating card is cleared by the date alone and that does not count as an edit, so two devices never clash over it. Links such as `/?gift=koi` give the visitor that background; the name must be one of the pictures in `site/shop.js`. Shared links add `&from=` and a random code made on the device; the friend’s `/?thanks=` link brings it back and opens a background for the sender. Nothing is checked by a server, so somebody determined could fake a thank-you.
 
 Everything in the store is free until payments are switched on, as below.
 

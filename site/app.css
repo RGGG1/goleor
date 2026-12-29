@@ -140,3 +140,6 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #toast.point{bottom:auto;top:58px;left:8px;transform:none;max-width:min(330px,calc(100% - 16px));border-radius:14px;padding:11px 16px;background:#2f6b46}#toast.point::before{content:"";position:absolute;left:10px;top:-9px;border:9px solid transparent;border-top:0;border-bottom-color:#2f6b46}
 .ib.here{border-radius:50%;animation:here 1s ease-in-out infinite}@keyframes here{0%,100%{box-shadow:0 0 0 2px #2f6b46}50%{box-shadow:0 0 0 5px rgba(47,107,70,.45)}}
 @media(prefers-reduced-motion:reduce){.ib.here{animation:none;box-shadow:0 0 0 3px #2f6b46}}
+
+/* inviting a friend */
+.sheet.inv .wl{margin-top:22px;display:block}.won{display:flex;gap:8px;margin:14px 0 6px}.won .th{width:44px;height:58px;margin:0;border-radius:6px}.sheet .code{margin:16px 0 0;font:700 30px/1.2 "Alegreya Sans",sans-serif;letter-spacing:3px;text-align:center;color:#25613c;user-select:text;-webkit-user-select:text}

@@ -268,7 +268,7 @@ function commit() {
     else if (n && !t && p.length && !count(n) && i !== 4) { put(where.id, p, null); Store.touch(where.id); }
     else if (n && !t && !p.length && n.t) { n.t = ''; Store.touch(where.id); }
   }
-  if (lay && lay.contains(cell)) fill(lay);
+  if (lay && lay.contains(cell)) fill(lay); setTimeout(askThanks, 700);
 }
 function nextEmpty(i) { const me = at(cur.id, cur.path), ks = (me && me.kids) || none(), from = i === 4 ? 0 : kid(i) + 1; for (let q = 0; q < 8; q++) { const j = (from + q) % 8; if (!ks[j]) { edit(j < 4 ? j : j + 1, true); return; } } }
 
@@ -374,7 +374,7 @@ function closeSheet() { if (!sheet) return; if (sheet === 'intro') { film.stop()
 function show(name, html, veil = true) { commit(); sheet = name; over.innerHTML = (veil ? '<button class="veil" data-act="close" aria-label="Close"></button>' : '') + html; chrome(); }
 function menu() {
   toastEl.hidden = true;
-  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="stats">Schedule and streaks</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="dating">Dating<em class="soon">Coming soon</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
+  show('menu', '<nav class="drawer"><p class="dn"><img src="' + MARK + 'mark-small.svg" alt="">' + SITE + '<small>' + TAGLINE + '</small></p><button class="mi" data-act="new">New ' + WORD + '</button><button class="mi" data-act="list">My plans<em>' + Store.live().length + '</em></button><button class="mi" data-act="today">Today</button><button class="mi" data-act="stats">Schedule and streaks</button><button class="mi" data-act="find">Find</button><button class="mi" data-act="store">Store</button><button class="mi" data-act="invite">Invite a friend</button>' + (Invite.owe() ? '<button class="mi" data-act="thank">Thank your friend</button>' : '') + '<button class="mi" data-act="dating">Dating<em class="soon">Coming soon</em></button><button class="mi" data-act="intro">How it works</button>' + homes()
     + Site.foot() + '</nav>');
 }
 let film = null, afterFilm = null;
@@ -444,12 +444,13 @@ async function usePhoto(file) {
 
 // ---------- share ----------
 let gift = '';
-const giftLink = () => Site.address + (gift ? '?gift=' + gift : '');
+const giftLink = () => Site.address + (gift ? '?gift=' + gift + '&from=' + Invite.mine() : '');
 const line = () => SITE + ' - ' + (prefs.who.trim() || TAGLINE) + '. Create your own ' + WORD + '.';
+// The link carries the name of a picture and a random code, never any words. A friend who opens it gets that picture for their own plan.
+function pickGift() { const now = styleAt(cur.id, cur.path).look; gift = GIFTS.includes(now) ? now : GIFTS.includes(gift) ? gift : GIFTS[Math.floor(Math.random() * GIFTS.length)]; }
 function shareSheet() {
-  // The link carries only the name of a picture, never any words. A friend who opens it gets that picture for their own plan.
-  const now = styleAt(cur.id, cur.path).look; gift = GIFTS.includes(now) ? now : GIFTS.includes(gift) ? gift : GIFTS[Math.floor(Math.random() * GIFTS.length)];
-  show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><p class="gf"><span style="background-image:url(' + thumb(gift) + ')"></span>Your link gives a friend the ' + SCENES[gift][0] + ' background</p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the link</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
+  pickGift();
+  show('share', '<section class="sheet shr"><canvas id="card" width="' + (wide() ? 1620 : 1080) + '" height="' + (wide() ? 1060 : 1620) + '" role="img" aria-label="Picture of what is on screen"></canvas><div class="sinfo"><p class="line" id="line"></p><p class="gf"><span style="background-image:url(' + thumb(gift) + ')"></span>Your link gives a friend the ' + SCENES[gift][0] + ' background. When they say thanks, you get a new one too</p><label class="wl">Your name<input class="fld" id="who" maxlength="24" autocomplete="off" value="' + esc(prefs.who) + '"></label><button class="sw' + (hide ? ' yes' : '') + '" data-act="hide" role="switch" aria-checked="' + hide + '"><i></i>Hide my words</button></div><div class="row">' + (Site.canShare ? '<button class="bt" data-act="save">Save picture</button><button class="bt go" data-act="send">Share</button>' : '<button class="bt" data-act="copy">Copy the link</button><button class="bt go" data-act="save">Save picture</button>') + '</div></section>');
   $('line').textContent = line(); $('who').oninput = (e) => { prefs.who = e.target.value; Store.persist(); $('line').textContent = line(); drawCard(); }; drawCard();
 }
 let cardRun = 0, cardBlob = null;
@@ -589,10 +590,35 @@ function usePlan(i) {
 
 // ---------- a background from a friend ----------
 function openGift() {
-  const k = new URLSearchParams(location.search).get('gift'); if (!k) return ''; history.replaceState(history.state, '', location.pathname); if (!EXTRA.includes(k) || Shop.about[k]) return '';
+  const q = new URLSearchParams(location.search), k = q.get('gift'); if (!k) return ''; history.replaceState(history.state, '', location.pathname); if (!EXTRA.includes(k) || Shop.about[k]) return '';
+  if (!known) Invite.from(q.get('from'), k);
   prefs.gifts = [k, ...(prefs.gifts || []).filter((x) => x !== k)].slice(0, 20);
   const blank = Store.live().find((p) => !p.root.t && !count(p.root)); if (blank && !Store.pristine) { blank.root.look = k; Store.touch(blank.id); }
   if (Store.pristine) { const id = Store.add(mk('', false, k, none())); prefs.cur = { id, path: [] }; } Store.persist(); return 'The ' + SCENES[k][0] + ' background';
+}
+
+// ---------- inviting: see invite.js ----------
+const pic = (l) => '<span class="th" style="background-image:url(' + thumb(l) + ')"></span>';
+function inviteSheet() {
+  pickGift(); const got = Invite.got(), won = got.filter((x) => SCENES[x.l]);
+  show('invite', '<section class="sheet inv"><h2>Invite a friend</h2><p>They get the ' + SCENES[gift][0] + ' background. When they say thanks, a new background opens for you too.</p>' + (won.length ? '<div class="won">' + won.map((x) => pic(x.l)).join('') + '</div><p>' + (got.length === 1 ? 'One friend has' : got.length + ' friends have') + ' said thanks.</p>' : '') + '<div class="row"><button class="bt go" data-act="sendinv">Send an invite</button></div><label class="wl">Got a thank-you code?<input class="fld" id="tcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE FGHJ"></label><div class="row"><button class="bt" data-act="claim">Use the code</button></div></section>');
+}
+function thankSheet() {
+  const o = Invite.owe(); if (!o) return;
+  show('thank', '<section class="sheet buy">' + pic(o.l) + '<div><h2>Say thanks to your friend?</h2><p>They gave you ' + SCENES[o.l][0] + '. Send them a thank-you and they get a new background too.</p></div><div class="row"><button class="bt" data-act="close">Not now</button><button class="bt go" data-act="sendthx">Say thanks</button></div></section>');
+}
+async function tell(text) { try { const how = await Site.tell(text); closeSheet(); if (how === 'copied') say('Copied. Paste it in a message to your friend'); return true; } catch (e) { if (e.name !== 'AbortError') say('This browser would not send it. The link is: ' + /\S+$/.exec(text)[0]); return false; } }
+const sendInvite = () => tell('I’m planning my year on ' + SITE + '. Here’s a free background for yours: ' + giftLink());
+async function sendThanks() { const o = Invite.owe(); if (o && await tell('Thanks for the background! Open this and you get a new one too: ' + Site.address + '?thanks=' + Invite.thanks())) { o.sent = 1; Store.persist(); } }
+// A new person is asked once, when they have written a few squares of their own.
+function askThanks() { const o = Invite.owe(); if (!o || o.ask) return; let n = 0; every((x, id, p) => { if (p.length && x.t) n++; }); if (n < 3 || ed || sheet || Store.pristine) return; o.ask = 1; Store.persist(); thankSheet(); }
+function claimed(text) {
+  const x = Invite.claim(text);
+  if (SCENES[x]) { closeSheet(); say('Your friend said thanks. ' + SCENES[x][0] + ' is yours to keep. Find it in Look'); }
+  else if (x === 'all') { closeSheet(); say('Your friend said thanks. You already have every background we give away'); }
+  else if (x === 'again') say('You already have the background from that thank-you');
+  else if (x === 'other' && sheet !== 'invite') { const c = Invite.show(Invite.tidy(text)); show('thanks', '<section class="sheet"><h2>Your friend says thanks</h2><p>To get your background, open ' + SITE + ' where you sent the invite from, such as your home screen. Tap “Invite a friend” in the menu and type this code.</p><p class="code">' + c + '</p><div class="row"><button class="bt" data-act="close">Close</button><button class="bt go" data-act="copycode" data-v="' + c + '">Copy the code</button></div></section>'); }
+  else say(x === 'other' ? 'That code belongs to an invite sent from somewhere else' : 'That is not a thank-you code');
 }
 
 // ---------- messages ----------
@@ -605,7 +631,7 @@ const ACT = {
   open: (v) => go(v, []), opt: (v) => options(v, []), ask, yes: removeIt,
   optlook: () => { const { id, path } = tg; held = 0; closeSheet(); if (page === 'list') go(id, []); else if (path.length > cur.path.length) go(id, path, 'in'); lookSheet(); },
   rep: setRep, remind: remindSheet, every: drawEvery, setrem: () => setReminder(), tocal: () => setReminder('file'), togoogle: () => setReminder('google'), optdone: () => { const fresh = $('due').value && $('due').value !== $('due').defaultValue; closeSheet(); if (fresh) saved(); }, today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
-  scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else setLook({ look: v }); }, unlock, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
+  scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else setLook({ look: v }); }, unlock, invite: inviteSheet, thank: thankSheet, sendinv: sendInvite, sendthx: sendThanks, claim: () => claimed($('tcode').value), copycode: async (v) => { try { await navigator.clipboard.writeText(v); say('Copied'); } catch (e) { say('Write it down: ' + v); } }, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
   copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
 };
@@ -636,7 +662,9 @@ addEventListener('pagehide', commit); document.addEventListener('visibilitychang
 
 const known = Store.load() && ![...plans.values()].every((p) => p.at === 0); // samples nobody has touched are replaced by the newest ones
 if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made: i + 1, at: 0, root: r }))); }
-rollAll(); const gifted = openGift(); start(!known && !gifted);
+const thanked = new URLSearchParams(location.search).get('thanks'); if (thanked) history.replaceState(history.state, '', location.pathname);
+rollAll(); const gifted = openGift(), film_ = prefs.intro; start(!known && !gifted && !thanked);
+if (thanked) { if (sheet === 'intro') { closeSheet(); prefs.intro = film_; Store.persist(); } claimed(thanked); }
 if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
 Alive.run($('live'), () => (page === 'board' && living ? { look: living, done: frac(at(cur.id, cur.path)), wide: wide() } : null), () => calm.matches);
 setInterval(freshen, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); }); addEventListener('pageshow', freshen);

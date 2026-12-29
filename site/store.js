@@ -41,9 +41,16 @@ const Store = (() => {
       return { ...s, plans: s.plans.map(cleanPlan).filter(Boolean), synced: s.synced || {}, prefs: s.prefs || {} };
     } catch (e) { return null; }
   }
+  // Backgrounds bought, given or earned in another tab must never be lost by this one saving over them.
+  function absorbGifts(o) {
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    ['own', 'gifts'].forEach((k) => { if (arr(o[k]).length) prefs[k] = [...new Set([...arr(prefs[k]), ...o[k]])]; });
+    if (arr(o.got).length) { const mine = arr(prefs.got); prefs.got = [...mine, ...o.got.filter((x) => x && !mine.some((y) => y.n === x.n))]; }
+    if (o.inv) prefs.inv = o.inv; if (o.from) { if (prefs.from) { ['ask', 'sent'].forEach((k) => { if (o.from[k]) prefs.from[k] = 1; }); } else prefs.from = o.from; }
+  }
   // Another tab may have saved since we last looked: take whatever is newer there before writing.
   function absorb() {
-    const s = read(); if (!s || s.pristine) return false;
+    const s = read(); if (s) absorbGifts(s.prefs); if (!s || s.pristine) return false;
     let changed = false;
     if (pristine) { plans.clear(); pristine = false; changed = true; }
     s.plans.forEach((p) => { const mine = plans.get(p.id); if (!mine || p.at > mine.at) { plans.set(p.id, p); changed = true; } if (s.synced[p.id] > (synced[p.id] || 0)) synced[p.id] = s.synced[p.id]; });
