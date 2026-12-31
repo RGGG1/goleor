@@ -2,7 +2,7 @@
 
 A life and goal planner. A plan is nine squares with the goal in the middle, and every square opens into nine more.
 
-It is a plain website with no server, no database, no accounts and no build step. Everything the visitor needs is in `site/`.
+It is a plain website with no server of its own, no database, no accounts and no build step. Everything the visitor needs is in `site/`.
 
 - **Plans and photos** stay in the visitor's own browser. We never receive them.
 - **Google sign-in** is optional. It keeps a copy in a hidden folder in the visitor's own Google Drive, sent straight from their browser.
@@ -39,6 +39,17 @@ Until this is done the Google button simply does not appear.
 
 Google gives a browser about an hour of access at a time. With no server of our own to renew it, the visitor sometimes needs to tap to carry on copying. A dot on the menu shows when.
 
+## Turn on the numbers
+
+`/admin.html` shows visits, people, boards, countries and where visits came from. Nothing links to it. Try it with made-up numbers at `/admin.html?sample`. The counting is done by [GoatCounter](https://www.goatcounter.com), which is free for a site this size and uses no cookies. Until this is done nothing is counted.
+
+1. Sign up at GoatCounter, and confirm your email address.
+2. Put the account name (the part before `.goatcounter.com`) into `stats` in `site/config.js`. It is public by design.
+3. In GoatCounter, open the menu under your name, then **API**, and add a token with only **Read statistics** ticked. **Never put this token in the repository.**
+4. Open `/admin.html` and paste the token. It stays in that browser, and that browser's own visits stop being counted.
+
+Links you post can say where they were posted: `/?ref=tiktok` shows up as "tiktok". What is counted, and when, is at the top of `site/count.js`. Never add words, codes or ids to it, and keep `site/privacy.html` in step.
+
 ## Turn on payments
 
 Backgrounds are sold through [Polar](https://polar.sh), which takes the payment, deals with sales tax and emails the buyer a code. Until this is done the prices are shown but everything is open.
@@ -62,6 +73,8 @@ A background that is already on someone's plan, or came from a friend's link, st
 | `site/store.js` | Saving on the device, joining two copies, photos, backups |
 | `site/sync.js` | The optional Google copy |
 | `site/invite.js` | Invites and thank-you codes, a background for each side |
+| `site/count.js` | Anonymous counts, off until `stats` is set |
+| `site/admin.html`, `admin.js` | The owner's numbers |
 | `site/habits.js` | Cards that start fresh, streaks, reminders |
 | `site/shop.js` | What is in the store: background packs and ready-made plans |
 | `site/pay.js` | Prices, codes and which backgrounds are open |

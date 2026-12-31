@@ -1,7 +1,7 @@
 // Keeps plans and photos on this device. Nothing here talks to a network; sync.js does that, and only if asked.
 const Store = (() => {
   const KEY = 'goleor-1', DAY = 864e5, plans = new Map();
-  let pristine = true, synced = {}, failed = false, onChange = () => {}, onTouch = () => {}, onFail = () => {}, fetchPhoto = async () => null;
+  let pristine = true, synced = {}, failed = false, onChange = () => {}, onTouch = () => {}, onFail = () => {}, onBegin = () => {}, onEdit = () => {}, fetchPhoto = async () => null;
   const prefs = { who: '', cur: null, seen: false, intro: false };
 
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -73,11 +73,11 @@ const Store = (() => {
   function touch(id) {
     const p = plans.get(id); if (!p) return;
     if (pristine) { pristine = false; plans.forEach((x) => { if (x.id !== id) x.at = 1; }); keep(); }
-    p.at = Math.max(Date.now(), p.at + 1); persist(); onTouch();
+    p.at = Math.max(Date.now(), p.at + 1); persist(); onTouch(); onEdit(p);
   }
   function keep() { if (navigator.storage && navigator.storage.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); }
   // The samples are only there to look at: starting a plan of your own clears them, unless you have changed one.
-  function add(root) { if (pristine) { plans.clear(); pristine = false; keep(); } const id = newId(); plans.set(id, { id, made: Date.now(), at: 0, root }); touch(id); return id; }
+  function add(root) { if (pristine) { plans.clear(); pristine = false; keep(); } const id = newId(); plans.set(id, { id, made: Date.now(), at: 0, root }); onBegin(id); touch(id); return id; }
   function remove(id) { const p = plans.get(id); if (p) { p.del = true; touch(id); } }
   function restore(id) { const p = plans.get(id); if (p && p.root) { p.del = false; touch(id); } }
 
@@ -172,7 +172,7 @@ const Store = (() => {
 
   return {
     plans, prefs, live, load, seed, touch, add, remove, restore, persist, photo, photoUrl, merge, mark, forget, backup, openBackup, getPhoto, putPhoto, photoLooks, photoIds, usedPhotos, bornAt, okId,
-    on: (f) => { onChange = f; }, onTouch: (f) => { onTouch = f; }, onFail: (f) => { onFail = f; }, onPhoto: (f) => { fetchPhoto = f; },
+    on: (f) => { onChange = f; }, onTouch: (f) => { onTouch = f; }, onFail: (f) => { onFail = f; }, onUse: (begin, edit) => { onBegin = begin; onEdit = edit; }, onPhoto: (f) => { fetchPhoto = f; },
     get pristine() { return pristine; }, get synced() { return synced; },
   };
 })();

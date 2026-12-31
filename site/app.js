@@ -277,7 +277,7 @@ function nextEmpty(i) { const me = at(cur.id, cur.path), ks = (me && me.kids) ||
 // Ticks or unticks one square and says which cards with a rhythm that finished.
 function flip(id, p) {
   const n = at(id, p), was = full(n), chain = [root(id)]; p.forEach((i) => chain.push(chain[chain.length - 1].kids[i])); const after = Habits.watch(chain, full);
-  n.d = was ? (named(n).length ? false : null) : true; const hits = after(); Store.touch(id); return { was, hits };
+  n.d = was ? (named(n).length ? false : null) : true; const hits = after(); Store.touch(id); if (!was) Count.once('first-tick'); return { was, hits };
 }
 function cheer(hits) { const n = hits[0], s = n && Habits.streak(n).now; if (s > 1) say(title(n) + ': ' + Habits.span(s, n.rep) + ' in a row'); }
 function tick(i) {
@@ -467,8 +467,8 @@ async function drawCard() {
   g.restore(); g.globalAlpha = 1; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2f27'; let s = 48; do { g.font = '500 ' + s + 'px "Alegreya"'; s -= 1; } while (g.measureText(line()).width > W - 90 && s > 20); g.fillText(line(), W / 2, H - foot_ / 2 - 16); g.font = '500 28px "Alegreya Sans"'; g.fillStyle = '#25613c'; g.fillText(Site.short, W / 2, H - foot_ / 2 + 26);
   cv.toBlob((b) => { if (run === cardRun) cardBlob = b; }, 'image/jpeg', 0.92); // ready before the tap: phones refuse to share after a wait
 }
-function savePicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } Site.download(cardBlob, 'my-plan.jpg'); closeSheet(); say('Picture saved'); }
-async function sendPicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } try { await Site.share(cardBlob, line() + ' ' + giftLink()); closeSheet(); } catch (e) { if (e.name !== 'AbortError') say('Your phone would not share it. Save the picture instead'); } }
+function savePicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } Site.download(cardBlob, 'my-plan.jpg'); Count.event('share'); closeSheet(); say('Picture saved'); }
+async function sendPicture() { if (!cardBlob) { say('One moment, the picture is still being made'); return; } try { await Site.share(cardBlob, line() + ' ' + giftLink()); Count.event('share'); closeSheet(); } catch (e) { if (e.name !== 'AbortError') say('Your phone would not share it. Save the picture instead'); } }
 
 // ---------- my plans ----------
 function mini(id) { return sketch(root(id), styleAt(id, [])); }
@@ -659,7 +659,7 @@ function thankSheet() {
   show('thank', '<section class="sheet buy">' + pic(o.l) + '<div><h2>Say thanks to your friend?</h2><p>They gave you ' + SCENES[o.l][0] + '. Send them a thank-you and they get a new background too.</p></div><div class="row"><button class="bt" data-act="close">Not now</button><button class="bt go" data-act="sendthx">Say thanks</button></div></section>');
 }
 async function tell(text) { try { const how = await Site.tell(text); closeSheet(); if (how === 'copied') say('Copied. Paste it in a message to your friend'); return true; } catch (e) { if (e.name !== 'AbortError') say('This browser would not send it. The link is: ' + /\S+$/.exec(text)[0]); return false; } }
-const sendInvite = () => tell('I’m planning my year on ' + SITE + '. Here’s a free background for yours: ' + giftLink());
+const sendInvite = async () => { if (await tell('I’m planning my year on ' + SITE + '. Here’s a free background for yours: ' + giftLink())) Count.event('invite'); };
 async function sendThanks() { const o = Invite.owe(); if (o && await tell('Thanks for the background! Open this and you get a new one too: ' + Site.address + '?thanks=' + Invite.thanks())) { o.sent = 1; Store.persist(); } }
 // A new person is asked once, when they have written a few squares of their own.
 function askThanks() { const o = Invite.owe(); if (!o || o.ask) return; let n = 0; every((x, id, p) => { if (p.length && x.t) n++; }); if (n < 3 || ed || sheet || Store.pristine) return; o.ask = 1; Store.persist(); thankSheet(); }
@@ -684,7 +684,7 @@ const ACT = {
   rep: setRep, remind: remindSheet, every: drawEvery, setrem: () => setReminder(), tocal: () => setReminder('file'), togoogle: () => setReminder('google'), optdone: () => { const fresh = $('due').value && $('due').value !== $('due').defaultValue; closeSheet(); if (fresh) saved(); }, today: todaySheet, find: findSheet, store: storeSheet, tk: tickHere, goto: (v) => { const [id, p] = v.split('/'); goTo(id, p ? p.split('.').map(Number) : []); }, wear, ready: usePlan,
   scene: (v) => { if (!isPhoto(v) && !Pay.has(v)) buySheet(v); else if (!isPhoto(v) && !Pay.scene(v, cur.id)) pitch('scenes'); else setLook({ look: v }); }, unlock, pitch: (v) => pitch(v), pitchnext: () => preview(1), nobuy: () => say('This is a preview. Nothing is for sale yet'), havecode: codeSheet, invite: inviteSheet, thank: thankSheet, sendinv: sendInvite, sendthx: sendThanks, claim: () => claimed($('tcode').value), copycode: async (v) => { try { await navigator.clipboard.writeText(v); say('Copied'); } catch (e) { say('Write it down: ' + v); } }, stats: statsSheet, unremind, dating: datingSheet, looking: () => usePlan(Shop.plans.findIndex((o) => o.t === 'Looking for')), font: (v) => setLook({ font: v }), match: () => setLook({ look: null, font: null }),
   hide: () => { hide = !hide; const b = over.querySelector('.sw'); b.classList.toggle('yes', hide); b.setAttribute('aria-checked', hide); drawCard(); },
-  copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
+  copy: async () => { try { await navigator.clipboard.writeText(line() + ' ' + giftLink()); Count.event('share'); say('Copied'); } catch (e) { say('This browser would not copy. The link is: ' + giftLink()); } }, save: savePicture, send: sendPicture,
 };
 Object.assign(ACT, Site.actions({ show, say, close: closeSheet, list: openList, photo: () => { drawSky(); if (page === 'list') drawList(); if (page === 'mega') Mega.refresh(); } }));
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b.dataset.v); });
@@ -714,7 +714,7 @@ addEventListener('pagehide', commit); document.addEventListener('visibilitychang
 const known = Store.load() && ![...plans.values()].every((p) => p.at === 0); // samples nobody has touched are replaced by the newest ones
 if (!known) { Store.seed(samples().map((r, i) => ({ id: 'sample' + (i + 1), made: i + 1, at: 0, root: r }))); }
 const thanked = new URLSearchParams(location.search).get('thanks'); if (thanked) history.replaceState(history.state, '', location.pathname);
-rollAll(); const gifted = openGift(), film_ = prefs.intro; start(!known && !gifted && !thanked);
+Count.start(); rollAll(); const gifted = openGift(), film_ = prefs.intro; start(!known && !gifted && !thanked);
 if (thanked) { if (sheet === 'intro') { closeSheet(); prefs.intro = film_; Store.persist(); } claimed(thanked); }
 if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
 if (new URLSearchParams(location.search).get('preview') === 'pay') { history.replaceState(history.state, '', location.pathname); if (sheet) { const was = film_; closeSheet(); prefs.intro = was; Store.persist(); } preview(1); } else { setTimeout(nag, 2500); setTimeout(moved, 1200); }
