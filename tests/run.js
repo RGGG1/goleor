@@ -230,6 +230,17 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       const p = await open(); await p.evaluate(() => navigator.serviceWorker.ready); await wait(p, 1200); await p.context().setOffline(true); await p.reload(); await wait(p, 1000);
       is('opens offline', await mid(p), 'A calmer, stronger year'); is('with its lettering', await p.evaluate(() => [...document.fonts].some((f) => f.family.includes('Alegreya') && f.weight === '700' && f.status === 'loaded')), true); is('and its picture', await p.evaluate(() => fetch(document.querySelector('.scene').style.backgroundImage.slice(5, -2)).then((r) => r.ok)), true);
     },
+    async 'a new address'() {
+      const old = await serve(0), next = await serve(0), from = 'http://localhost:' + old.address().port + '/goleor/', to = 'http://127.0.0.1:' + next.address().port + '/';
+      const visit = async (url) => { const c = await b.newContext({ ...phone, acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); await p.goto(url); await wait(p, 900); return p; };
+      const mine = await visit(from); await act(mine, 'begin').tap(); await wait(mine, 500); await mine.keyboard.type('Swim more'); await mine.keyboard.press('Enter'); await mine.keyboard.press('Escape'); await mine.evaluate(() => navigator.serviceWorker.ready); await wait(mine, 1200); is('nothing said before the move', await mine.locator('.steps').count(), 0);
+      const looked = await visit(from); await looked.locator('.shut').tap(); await looked.evaluate(() => navigator.serviceWorker.ready); await wait(looked, 1200); old.sendTo = to;
+      await mine.reload(); await wait(mine, 2600); await shot(mine, 'moved'); is('boards at the old address still open', [mine.url(), await mid(mine)], [from, 'Swim more']); is('and it says where to go', await mine.locator('.sheet a.bt').getAttribute('href'), to);
+      const [d] = await Promise.all([mine.waitForEvent('download'), act(mine, 'backup').tap()]), f = path.join(os.tmpdir(), 'goleor-moved.json'); await d.saveAs(f);
+      await looked.reload().catch(() => {}); await wait(looked, 2600); is('someone with no boards is just sent on', looked.url(), to);
+      const p = await visit(from + '?gift=holland&from=ABCDE'); is('an old gift link reaches the new address', [p.url(), await p.evaluate(() => Store.live()[0].root.look)], [to, 'holland']); await p.locator('.shut').tap(); await wait(p, 300); await act(p, 'menu').tap(); await wait(p, 350); await p.locator('#unpack').setInputFiles(f); await wait(p, 900); is('and the boards come across', (await p.$$eval('.cap span', (x) => x.map((e) => e.textContent))).includes('Swim more'), true);
+      await p.evaluate(() => navigator.serviceWorker.ready); await wait(p, 1200); await p.context().setOffline(true); await p.reload(); await wait(p, 900); is('which works offline too', await p.evaluate(() => Store.live().length > 0), true); is('and shares its own address', await p.evaluate(() => Site.address), to); old.close(); next.close();
+    },
     async 'Google copy'() {
       const g = fakeDrive(), p = await open(g); is('nothing sent to Google before asking', [g.calls, outside.filter((u) => u.includes('google')).length], [0, 0]);
       const join = async (x) => { await act(x, 'menu').tap(); await wait(x, 350); await act(x, 'google').tap(); await wait(x, 400); await act(x, 'glink').tap(); await wait(x, 1500); };
