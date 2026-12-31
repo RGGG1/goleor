@@ -1,5 +1,5 @@
-// Inviting a friend, with no server and nothing kept about anybody. A share link carries a code this device made up: ?gift=holland&from=K7M2P.
-// The friend gets the picture. Their "say thanks" link carries that code back with four characters of their own: ?thanks=K7M2P4XQR.
+// Inviting a friend, with no server and nothing kept about anybody. A share link carries a code this device made up: /gift/holland/?from=K7M2P.
+// The friend gets the picture. Their "say thanks" link carries that code back with four characters of their own: /thanks/?thanks=K7M2P4XQR.
 // When it reaches the device that made the first code, that opens a background there too. The same thank-you only counts once.
 const Invite = (() => {
   const SET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', P = Store.prefs, tidy = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

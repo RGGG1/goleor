@@ -448,7 +448,7 @@ async function usePhoto(file) {
 
 // ---------- share ----------
 let gift = '';
-const giftLink = () => Site.address + (gift ? '?gift=' + gift + '&from=' + Invite.mine() : '');
+const giftLink = () => Site.address + (gift ? 'gift/' + gift + '/?from=' + Invite.mine() : '');
 const line = () => SITE + ' - ' + (prefs.who.trim() || TAGLINE) + '. Create your own ' + WORD + '.';
 // The link carries the name of a picture and a random code, never any words. A friend who opens it gets that picture for their own plan.
 function pickGift() { const now = styleAt(cur.id, cur.path).look; gift = GIFTS.includes(now) ? now : GIFTS.includes(gift) ? gift : GIFTS[Math.floor(Math.random() * GIFTS.length)]; }
@@ -660,7 +660,7 @@ function thankSheet() {
 }
 async function tell(text) { try { const how = await Site.tell(text); closeSheet(); if (how === 'copied') say('Copied. Paste it in a message to your friend'); return true; } catch (e) { if (e.name !== 'AbortError') say('This browser would not send it. The link is: ' + /\S+$/.exec(text)[0]); return false; } }
 const sendInvite = () => tell('I’m planning my year on ' + SITE + '. Here’s a free background for yours: ' + giftLink());
-async function sendThanks() { const o = Invite.owe(); if (o && await tell('Thanks for the background! Open this and you get a new one too: ' + Site.address + '?thanks=' + Invite.thanks())) { o.sent = 1; Store.persist(); } }
+async function sendThanks() { const o = Invite.owe(); if (o && await tell('Thanks for the background! Open this and you get a new one too: ' + Site.address + 'thanks/?thanks=' + Invite.thanks())) { o.sent = 1; Store.persist(); } }
 // A new person is asked once, when they have written a few squares of their own.
 function askThanks() { const o = Invite.owe(); if (!o || o.ask) return; let n = 0; every((x, id, p) => { if (p.length && x.t) n++; }); if (n < 3 || ed || sheet || Store.pristine) return; o.ask = 1; Store.persist(); thankSheet(); }
 function claimed(text) {

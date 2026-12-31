@@ -18,7 +18,7 @@ It is a plain website with no server, no database, no accounts and no build step
 
 Every push to `main` publishes `site/` to GitHub Pages (`.github/workflows/pages.yml`). In the repository's Settings, under Pages, the source must be **GitHub Actions**.
 
-The site's own address is https://goleor.si, set in Settings, Pages, Custom domain. No file here holds the address, so nothing needs changing when it moves. GitHub then sends the old address (`rggg1.github.io/goleor/`) to the new one.
+The site's own address is https://goleor.si, set in Settings, Pages, Custom domain. The app itself works at any address. Only the share cards (`og:` tags in the html files) and the https check in `site/config.js` name it. GitHub then sends the old address (`rggg1.github.io/goleor/`) to the new one.
 
 Plans are saved per web address, so plans made at the old address do not move by themselves. A device that opened the site there before keeps a working copy (`site/sw.js`), and it tells the person to save a backup and open it at the new address.
 
@@ -61,6 +61,7 @@ A background that is already on someone's plan, or came from a friend's link, st
 | `site/app.js`, `app.css`, `art/` | Screens and pictures. They come from the design demo |
 | `site/store.js` | Saving on the device, joining two copies, photos, backups |
 | `site/sync.js` | The optional Google copy |
+| `site/gift/`, `site/thanks/`, `site/go.js` | Pages for gift and thank-you links, so each shows its own card when shared; they send people on to the app. A new gift picture in `site/shop.js` needs its own page here |
 | `site/invite.js` | Invites and thank-you codes, a background for each side |
 | `site/habits.js` | Cards that start fresh, streaks, reminders |
 | `site/shop.js` | What is in the store: background packs and ready-made plans |
