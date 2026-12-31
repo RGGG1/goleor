@@ -248,6 +248,37 @@ const GSI = "window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAcce
       await p.evaluate(() => { sessionStorage.clear(); }); await p.reload(); await wait(p, 900); is('asks for a tap', [await p.evaluate(() => Sync.state), await p.locator('#app.nudge').count()], ['tap', 1]); await act(p, 'menu').tap(); await wait(p, 350); await act(p, 'gnow').tap(); await wait(p, 400); await act(p, 'glink').tap(); await wait(p, 1200); is('and carries on', await p.evaluate(() => Sync.state), 'on');
       await act(p, 'menu').tap(); await wait(p, 350); await shot(p, 'menu-google'); await act(p, 'goff').tap(); await wait(p, 300); is('disconnecting keeps the plans', [await p.evaluate(() => Sync.state), (await names(p)).length], ['off', 3]);
     },
+    async 'counting'() {
+      // GoatCounter is played by a stand-in, and the site by its own address because nothing is counted on localhost.
+      const sent = [], asked = [], site = 'http://goleor.test/'; let fresh = true;
+      const visitor = async (stats) => {
+        const c = await b.newContext({ ...phone, serviceWorkers: 'block' });
+        await c.route(site + '**', async (r) => { const u = new URL(r.request().url()); if (u.pathname === '/config.js') return r.fulfill({ contentType: 'text/javascript', body: "window.GOLEOR={stats:'" + stats + "'}" }); return r.fulfill({ response: await r.fetch({ url: base + u.pathname.slice(1) }) }); });
+        await c.route('https://test.goatcounter.com/**', (r) => {
+          const u = new URL(r.request().url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json = (o, status = 200) => r.fulfill({ status, headers: cors, json: o });
+          if (u.pathname === '/count') { sent.push(u.searchParams); return r.fulfill({ status: 200, headers: cors, body: '' }); }
+          if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); asked.push(u.pathname); if (r.request().headers().authorization !== 'Bearer good') return json({}, 401); if (fresh) { fresh = false; return json({ error: 'not found' }, 404); }
+          const day = new Date(), d = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((x) => String(x).padStart(2, '0')).join('-'), hit = (path, count, path_id) => ({ path, count, path_id, stats: [{ day: d, daily: count, hourly: [] }] });
+          if (u.pathname.endsWith('/hits')) return json({ hits: [hit('/', 40, 1), hit('new-person', 20, 2), hit('first-board', 5, 3), hit('board', 7, 4)] });
+          return json({ stats: u.pathname.endsWith('/locations') ? [{ id: 'IE', name: 'Ireland', count: u.searchParams.get('include_paths') === '3' ? 4 : 30 }] : [{ id: 'x', name: '<b>x</b>', count: 3 }] });
+        });
+        const p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); return p;
+      }, names = () => sent.splice(0).map((q) => q.get('p'));
+      const off = await visitor(''); await off.goto(site); await wait(off, 700); is('switched off, nothing is sent or remembered', [sent.length, await off.evaluate(() => localStorage.getItem('goleor-count'))], [0, null]); await off.goto(site + 'admin.html'); is('and the numbers page says so', await off.locator('h2').innerText(), 'Counting is not switched on yet');
+      const p = await visitor('test'); await p.goto(site + '?ref=TikTok'); await wait(p, 900); is('a first visit, and where it came from', [sent.map((q) => q.get('r')), names()], [[null, 'tiktok'], ['new-person', '/']]);
+      await p.evaluate(() => { const s = Store.live()[0]; s.root.t = 'Changed sample'; Store.touch(s.id); }); is('changing a sample is not a board', names(), []);
+      const id = await p.evaluate(() => Store.add({ t: '', d: null, look: 'hills', font: null, kids: null })); await wait(p, 200); is('an empty board is not counted', names(), []);
+      await p.evaluate((id) => { Store.plans.get(id).root.t = 'My secret plan'; Store.touch(id); Store.touch(id); }, id); await wait(p, 200); is('its first words count once, and are not sent', [sent.some((q) => /secret/i.test(String(q))), names()], [false, ['board', 'first-board']]);
+      await p.evaluate(() => { const i = Store.add({ t: 'Two', d: null, look: 'hills', font: null, kids: null }); Count.once('first-tick'); Count.once('first-tick'); Store.merge([{ id: 'pfromgoogle', made: 1, at: 2, root: { t: 'Copy' } }]); Store.touch('pfromgoogle'); }); await wait(p, 200); is('a second board, one first tick, and no copies', names(), ['board', 'first-tick']);
+      await p.reload(); await wait(p, 700); is('opening it again soon is the same visit', names(), []);
+      await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('goleor-count')); m.day -= 9 * 864e5; m.since -= 9 * 864e5; m.at -= 9 * 864e5; sessionStorage.m = JSON.stringify(m); }); await p.goto(site + 'privacy.html'); await p.evaluate(() => localStorage.setItem('goleor-count', sessionStorage.m)); await p.goto(site); await wait(p, 700); is('coming back nine days later', names(), ['back', 'back-after-week', '/']);
+      const f = await visitor('test'); await f.goto(site + '?gift=holland&from=K7M2P'); await wait(f, 900); is('a friend’s link, without its code', [sent.some((q) => /K7M2P/.test(String(q))), sent.map((q) => q.get('r')).pop(), names()], [false, 'friend-link', ['new-person', 'by-invite', '/']]);
+      // the owner's page
+      const a = await visitor('test'); await a.goto(site + 'admin.html'); is('nothing is asked without a key', asked.length, 0); await a.fill('#key', 'bad'); await a.locator('.go').tap(); await a.waitForSelector('[role=alert]'); is('a wrong key is refused and not kept', await a.evaluate(() => [localStorage.getItem('goleor-key'), localStorage.getItem('goleor-mine')]), [null, null]);
+      await a.fill('#key', 'good'); await a.locator('.go').tap(); await a.waitForSelector('.tile'); is('the main numbers', await a.$$eval('.tile b', (x) => x.map((e) => e.textContent)), ['40', '20', '5', '7', '0', '0']); is('countries with boards', (await a.locator('table').first().innerText()).split(/\s+/).slice(-3), ['Ireland', '30', '4']); is('names from outside are only text', await a.locator('td b').count(), 0); await shot(a, 'admin');
+      for (const k of ['today', 'month', 'all']) { await a.locator('[data-span=' + k + ']').tap(); await a.waitForFunction(() => !document.querySelector('.busy')); is(k + ' fits the phone', [await a.locator('.tile').count(), await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [6, true]); }
+      await a.goto(site); await wait(a, 700); is('the owner is not counted', names(), []); await a.goto(site + 'admin.html'); await a.waitForSelector('.tile'); await a.locator('[data-do=out]').tap(); is('the key can be forgotten', await a.evaluate(() => localStorage.getItem('goleor-key')), null);
+    },
     async 'files'() { const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8'), list = eval(/SHELL = (\[.*?\])/s.exec(sw)[1]); const page = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8'), linked = [...page.matchAll(/(?:href|src)="([^":]+)"/g)].map((m) => m[1]); is('every file the page links to exists', linked.filter((f) => !fs.existsSync(path.join(SITE, f))), []); is('every offline file exists', list.filter((f) => !fs.existsSync(path.join(SITE, f))), []); },
   };
   const only = process.argv[2];
