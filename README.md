@@ -1,5 +1,7 @@
 # Goleor - Abundance Boards
 
+**Offline since 31 December 2026.** The app is still in `site/`. See `.github/workflows/pages.yml` for how to bring it back.
+
 A life and goal planner. A plan is nine squares with the goal in the middle, and every square opens into nine more.
 
 It is a plain website with no server, no database, no accounts and no build step. Everything the visitor needs is in `site/`.
