@@ -47,11 +47,11 @@
     const most = Math.max(1, ...rows.map((r) => r[1]));
     return '<section class="card"><h2>' + title + '</h2>' + (rows.length ? '<table><thead><tr>' + heads.map((h) => '<th scope="col">' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr><td>' + esc(r[0]) + (r[1] ? '<span class="bar" style="width:' + r[1] / most * 100 + '%"></span>' : '') + '</td>' + r.slice(1).map((n) => '<td>' + (typeof n === 'number' ? num(n) : esc(n)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<p class="sub">' + none + '</p>') + '</section>';
   }
-  const country = (() => { let f; try { f = new Intl.DisplayNames(undefined, { type: 'region' }); } catch (e) { /* older browser */ } return (x) => { try { return (f && /^[A-Z]{2}$/.test(x.id) && f.of(x.id)) || x.name || 'Unknown'; } catch (e) { return x.name || 'Unknown'; } }; })();
+  const country = (() => { let f; try { f = new Intl.DisplayNames(undefined, { type: 'region' }); } catch (e) { /* older browser */ } return (x) => { try { return (f && /^[A-Z]{2}$/.test(x.id) && f.of(x.id)) || (/unknown/.test(x.name) ? 'Not known' : x.name) || 'Not known'; } catch (e) { return x.name || 'Unknown'; } }; })();
   function draw(d) {
     const n = (k) => (d.h[k] || {}).count || 0, before = (k) => (d.was[k] || {}).count || 0, share = (a, b) => (b ? Math.min(100, Math.round(a / b * 100)) + '%' : '–');
     const tile = (t, k) => '<div class="card tile"><span>' + t + '</span><b>' + num(n(k)) + '</b><span class="sub">' + (d.was ? SPAN[span][2] + ': ' + num(before(k)) : 'Since ' + short(iso(BEGAN))) + '</span></div>';
-    const made = Object.fromEntries(d.boards.map((x) => [x.id, x.count])), places = d.places.map((x) => [country(x), x.count, made[x.id] || 0]), lands = d.places.filter((x) => x.id).length;
+    const made = Object.fromEntries(d.boards.map((x) => [x.id, x.count])), places = d.places.map((x) => [country(x), x.count, made[x.id] || 0]), lands = d.places.filter((x) => /^[A-Z]{2}$/.test(x.id)).length;
     const v = series(d, '/'), b = series(d, 'board'), people = n('new-person'), step = (t, k) => [t, n(k), share(n(k), people)];
     document.getElementById('body').innerHTML = '<div class="tiles">' + tile('Visits', '/') + tile('New people', 'new-person') + tile('People who made a board', 'first-board') + tile('Boards made', 'board') + tile('Return visits, another day', 'back') + tile('Pictures shared', 'share') + '</div>'
       + '<div class="two">' + columns('Visits', v) + columns('Boards made', b) + '</div>'
