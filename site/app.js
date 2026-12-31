@@ -574,10 +574,10 @@ function datingSheet() { show('dating', '<section class="sheet"><h2>Dating is co
 // ---------- the store ----------
 const grow = (x) => { const o = typeof x === 'string' ? { t: x } : x, n = mk(o.t, false, o.look && !Pay.has(o.look) ? 'savanna' : o.look, o.kids ? Array.from({ length: 8 }, (_, i) => (o.kids[i] ? grow(o.kids[i]) : null)) : null); if (o.ask) n.ask = o.ask; if (o.rep) Habits.set(n, o.rep, new Date(), full); return n; };
 function storeSheet() {
-  const tag = (k, price) => '<em class="price">' + (Pay.on && Pay.has(k) ? 'Yours' : '$' + price) + '</em>', bg = (u) => 'background-image:url(' + u + ')';
+  const tag = (k, price) => !Pay.on ? '' : '<em class="price">' + (Pay.has(k) ? 'Yours' : '$' + price) + '</em>', bg = (u) => 'background-image:url(' + u + ')';
   const packs = Shop.packs.map(([t, price, ks]) => '<h3>' + t + '<small>' + (Shop.about[ks[0]] ? 'backgrounds that respond to you' : price === '4.99' ? 'backgrounds that move' : 'backgrounds') + '</small></h3><div class="shop ' + (Shop.about[ks[0]] ? 'three' : 'four') + '">' + ks.map((k) => '<button class="lk" data-act="wear" data-v="' + k + '" aria-label="Use the ' + SCENES[k][0] + ' background"><span class="th" style="' + bg(Shop.about[k] && k !== 'valley' ? 'art/' + k + '.jpg' : thumb(k)) + '">' + (k === 'valley' ? ['', '-dusk', '-night', '-dawn'].map((x) => '<i style="' + bg('art/valley' + x + '.jpg') + '"></i>').join('') : Shop.about[k] ? '<canvas data-live="' + k + '"></canvas>' : '') + '</span>' + SCENES[k][0] + tag(k, price) + (Shop.about[k] ? '<small>' + Shop.about[k] + '</small>' : '') + '</button>').join('') + '</div>').reverse().join('');
   const ready = Shop.plans.map((o, i) => '<button class="thb" data-act="ready" data-v="' + i + '" aria-label="Use ' + esc(o.t) + '">' + sketch(grow(o), { look: o.look, font: 'serif' }) + '<span class="nmb">' + esc(o.t) + '</span></button>').join('');
-  long('store', 'Store', (Pay.on ? '<p class="free">Buy a background once and keep it. Ready-made plans are free.</p>' : '<p class="free">All of these are free until the checkout opens.</p>') + packs + '<h3>Ready-made plans</h3><div class="shop">' + ready + '</div>');
+  long('store', 'Store', (Pay.on ? '<p class="free">Buy a background once and keep it. Ready-made plans are free.</p>' : '<p class="free">Everything here is free.</p>') + packs + '<h3>Ready-made plans</h3><div class="shop">' + ready + '</div>');
   over.querySelectorAll('[data-live]').forEach((c) => Alive.run(c, () => ({ look: c.dataset.live, done: calm.matches ? 0.8 : 0.5 - 0.62 * Math.cos(performance.now() / 2600), wide: false }), () => calm.matches));
 }
 function buySheet(k) {
@@ -638,6 +638,15 @@ function nag() {
 }
 // ?preview=pay goes through every wording without anything being for sale.
 function preview(step) { pre = (pre + step) % Object.keys(PITCH).length; pitch(Object.keys(PITCH)[pre]); }
+
+// ---------- a new web address ----------
+// Asks the service worker if this address now leads somewhere else (see sw.js). Plans can't follow by themselves, so say so and offer the way across.
+async function moved() {
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return; let to = ''; try { to = (await (await fetch('./?moved')).json()).to; } catch (e) { return; }
+  if (!/^https?:\/\//.test(to)) return; to = new URL('./', to).href; const name = to.replace(/^https?:\/\/(www\.)?|\/$/g, ''); if (Store.pristine) { location.replace(to); return; }
+  if (sheet || ed) { setTimeout(moved, 20000); return; }
+  show('moved', '<section class="sheet"><h2>' + SITE + ' has moved to ' + esc(name) + '</h2><p>Your boards are safe, but they’re still at the old address. To bring them along:</p><ol class="steps"><li>Save a backup here.</li><li>Open ' + esc(name) + ' and add it to your home screen.</li><li>In the menu there, tap “Open a backup”.</li></ol><div class="row"><button class="bt go" data-act="backup">Save a backup</button><a class="bt" href="' + esc(to) + '" target="_blank" rel="noopener">Open ' + esc(name) + '</a></div></section>');
+}
 
 // ---------- inviting: see invite.js ----------
 const pic = (l) => '<span class="th" style="background-image:url(' + thumb(l) + ')"></span>';
@@ -708,7 +717,7 @@ const thanked = new URLSearchParams(location.search).get('thanks'); if (thanked)
 Count.start(); rollAll(); const gifted = openGift(), film_ = prefs.intro; start(!known && !gifted && !thanked);
 if (thanked) { if (sheet === 'intro') { closeSheet(); prefs.intro = film_; Store.persist(); } claimed(thanked); }
 if (gifted) { const show_ = () => say(gifted + ' is yours, a gift from a friend' + (Store.live().length > 1 ? '. Find it in Look, under Exclusive' : '')); if (sheet === 'intro') afterFilm = show_; else show_(); }
-if (new URLSearchParams(location.search).get('preview') === 'pay') { history.replaceState(history.state, '', location.pathname); if (sheet) { const was = film_; closeSheet(); prefs.intro = was; Store.persist(); } preview(1); } else setTimeout(nag, 2500);
+if (new URLSearchParams(location.search).get('preview') === 'pay') { history.replaceState(history.state, '', location.pathname); if (sheet) { const was = film_; closeSheet(); prefs.intro = was; Store.persist(); } preview(1); } else { setTimeout(nag, 2500); setTimeout(moved, 1200); }
 Alive.run($('live'), () => (page === 'board' && living ? { look: living, done: frac(at(cur.id, cur.path)), wide: wide() } : null), () => calm.matches);
 setInterval(freshen, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) freshen(); }); addEventListener('pageshow', freshen);
 if (document.fonts) document.fonts.ready.then(() => { fits.clear(); Cards.forget(); Mega.redraw(); if (lay && !ed) fill(lay); });

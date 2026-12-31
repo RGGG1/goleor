@@ -18,7 +18,9 @@ It is a plain website with no server of its own, no database, no accounts and no
 
 Every push to `main` publishes `site/` to GitHub Pages (`.github/workflows/pages.yml`). In the repository's Settings, under Pages, the source must be **GitHub Actions**.
 
-Plans are saved per web address. When the site moves to its own domain, plans made at the old address do not move by themselves: save a backup there first and open it at the new one, or use the Google copy.
+The site's own address is https://goleor.si, set in Settings, Pages, Custom domain. No file here holds the address, so nothing needs changing when it moves. GitHub then sends the old address (`rggg1.github.io/goleor/`) to the new one.
+
+Plans are saved per web address, so plans made at the old address do not move by themselves. A device that opened the site there before keeps a working copy (`site/sw.js`), and it tells the person to save a backup and open it at the new address.
 
 Any other host for plain files works too. Point it at the `site` folder and leave the build command empty. `site/_headers` adds security headers on hosts that read that file, such as Cloudflare Pages and Netlify. The site must be served over https for offline use, sharing and Google sign-in to work.
 
